@@ -1,0 +1,25 @@
+{
+  "generatedAt": "2026-08-02T10:58:13.737Z",
+  "extensionId": "api-j-internal.api-j-agent",
+  "assets": {
+    "collection": "885bd1e2477e1b0add9232f56d3dc56042f76a860ad6b5518bf303177363a29e",
+    "config": "73d7d7be52b2e9e550beee92363ce56df2b8471253b36ab1e7cc380d0a7cb41d",
+    "report": "c75deda7cf5c822d39af5b2c8583c00601e8cb723122a4918edab7f9777b06c1"
+  },
+  "hosts": [
+    {
+      "host": "code",
+      "baseline": "0.1.0",
+      "upgraded": "0.2.0",
+      "uninstalled": true,
+      "projectAssetsPreserved": true
+    },
+    {
+      "host": "kiro",
+      "baseline": "0.1.0",
+      "upgraded": "0.2.0",
+      "uninstalled": true,
+      "projectAssetsPreserved": true
+    }
+  ]
+}

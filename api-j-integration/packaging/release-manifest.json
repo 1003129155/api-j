@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-08-02T10:58:27.998Z",
+  "release": {
+    "name": "api-J",
+    "version": "0.2.0",
+    "platform": "win32-x64",
+    "publishable": false
+  },
+  "artifacts": [
+    {
+      "id": "cli",
+      "path": "api-j-agent/resources/runtime/win32-x64/api-j-cli.exe",
+      "bytes": 92348928,
+      "sha256": "3141CB77C63494FA0651A25978166C60FFE30F8DBC1C5119EDB4B51E8F364D75",
+      "signatureStatus": "NotRequired"
+    },
+    {
+      "id": "vsix",
+      "path": "api-j-agent/api-j-win32-x64.vsix",
+      "bytes": 35484373,
+      "sha256": "E9F3003AFC2894BAFB8D46C204F43BD11CF30D292072B338E9C0F34CA4633BC9",
+      "signatureStatus": "NotSigned"
+    }
+  ],
+  "evidence": {
+    "agentTests": {
+      "passed": 31,
+      "failed": 0
+    },
+    "cliExecutable": {
+      "passed": true,
+      "analyzeOperations": 6,
+      "syncOperations": 6,
+      "headlessRun": true,
+      "desktopRequired": false
+    },
+    "desktopFocusedTests": {
+      "passed": 4,
+      "failed": 0
+    },
+    "offlineChain": {
+      "passed": true,
+      "publicEgress": 0,
+      "analyzed": 6,
+      "synced": 6,
+      "humanRequests": 6,
+      "aiRequests": 1
+    },
+    "realSpring": {
+      "generatedAt": "2026-08-02T10:56:01.819Z",
+      "springBoot": "3.3.5",
+      "compiledJar": true,
+      "analyzedOperations": 6,
+      "syncedOperations": 6,
+      "humanRun": {
+        "total": 1,
+        "completed": 1,
+        "passed": 1,
+        "failed": 0,
+        "assertionsPassed": 0,
+        "assertionsFailed": 0
+      },
+      "aiRun": {
+        "total": 1,
+        "completed": 1,
+        "passed": 1,
+        "failed": 0,
+        "assertionsPassed": 4,
+        "assertionsFailed": 0
+      },
+      "liveEndpoint": "127.0.0.1:3862"
+    },
+    "installLifecycle": [
+      {
+        "host": "code",
+        "baseline": "0.1.0",
+        "upgraded": "0.2.0",
+        "uninstalled": true,
+        "projectAssetsPreserved": true
+      },
+      {
+        "host": "kiro",
+        "baseline": "0.1.0",
+        "upgraded": "0.2.0",
+        "uninstalled": true,
+        "projectAssetsPreserved": true
+      }
+    ],
+    "vulnerabilitySummary": {
+      "api-j-agent": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "api-j-desktop": {
+        "info": 0,
+        "low": 1,
+        "moderate": 3,
+        "high": 6,
+        "critical": 1,
+        "total": 11
+      }
+    },
+    "artifactVulnerabilityGate": {
+      "highOrCriticalReachable": 0,
+      "artifactReachableFindings": 2
+    },
+    "sbom": "api-j-integration/security/sbom.cyclonedx.json",
+    "licenses": "api-j-integration/security/licenses.json"
+  },
+  "signing": {
+    "policy": "not-required",
+    "detachedVsixSignature": false
+  },
+  "blockers": [
+    "INTERNAL_PUBLISH_TARGET_UNCONFIGURED"
+  ]
+}

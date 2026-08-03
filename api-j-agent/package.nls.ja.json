@@ -1,0 +1,15 @@
+{
+  "extension.description": "VS Code と Kiro で Spring Controller をローカル解析します。",
+  "view.apiList": "API一覧",
+  "command.generateDocs": "APIドキュメントを生成",
+  "command.refreshApiList": "API一覧を更新",
+  "command.gotoDefinition": "定義へ移動",
+  "command.searchApi": "APIを検索",
+  "command.authorizeWorkspace": "現在のワークスペースを許可",
+  "command.configureMcp": "ローカルMCPを設定",
+  "command.syncWorkspace": "APIワークスペースをプレビューして同期",
+  "configuration.locale": "自動生成されるAPI名とAIドラフトの既定文言で使用する言語を指定します。",
+  "locale.zhCN": "簡体字中国語",
+  "locale.enUS": "英語",
+  "locale.jaJP": "日本語"
+}

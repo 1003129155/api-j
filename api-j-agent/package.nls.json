@@ -1,0 +1,15 @@
+{
+  "extension.description": "Analyze Spring Controllers locally in VS Code and Kiro.",
+  "view.apiList": "API List",
+  "command.generateDocs": "Generate API Documentation",
+  "command.refreshApiList": "Refresh API List",
+  "command.gotoDefinition": "Go to Definition",
+  "command.searchApi": "Search APIs",
+  "command.authorizeWorkspace": "Authorize Current Workspace",
+  "command.configureMcp": "Configure Local MCP",
+  "command.syncWorkspace": "Preview and Sync API Workspace",
+  "configuration.locale": "Language used for generated API names and AI draft defaults.",
+  "locale.zhCN": "Simplified Chinese",
+  "locale.enUS": "English",
+  "locale.jaJP": "Japanese"
+}

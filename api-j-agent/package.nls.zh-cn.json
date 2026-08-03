@@ -1,0 +1,15 @@
+{
+  "extension.description": "在 VS Code 和 Kiro 中本地分析 Spring Controller。",
+  "view.apiList": "接口列表",
+  "command.generateDocs": "生成接口文档",
+  "command.refreshApiList": "刷新接口列表",
+  "command.gotoDefinition": "跳转到定义",
+  "command.searchApi": "搜索接口",
+  "command.authorizeWorkspace": "授权当前工作区",
+  "command.configureMcp": "配置本地 MCP",
+  "command.syncWorkspace": "预览并同步 API 工作区",
+  "configuration.locale": "控制自动生成的接口名称和 AI 草稿默认文案所使用的语言。",
+  "locale.zhCN": "简体中文",
+  "locale.enUS": "英语",
+  "locale.jaJP": "日语"
+}

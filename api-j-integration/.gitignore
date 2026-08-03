@@ -1,0 +1,3 @@
+.test-hosts/
+target/
+*.log

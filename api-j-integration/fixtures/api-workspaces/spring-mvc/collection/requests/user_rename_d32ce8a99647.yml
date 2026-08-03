@@ -1,0 +1,26 @@
+info:
+  name: Rename
+  type: http
+  seq: 6
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/api/users/{id}/display-name"
+  params:
+    - name: id
+      value: ""
+      type: path
+  body:
+    mode: json
+    json: |
+      ""
+
+extensions:
+  api-j:
+    sourceKey: internal.apij.fixture.api.UserController#rename(long,String)
+    operationId: user_rename_d32ce8a99647
+    status: active
+    sourceLocation:
+      file: src/main/java/internal/apij/fixture/api/UserController.java
+      line: 51
+      character: 11

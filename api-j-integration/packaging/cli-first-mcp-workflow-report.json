@@ -1,0 +1,48 @@
+{
+  "generatedAt": "2026-08-02T14:01:45.998Z",
+  "elapsedMs": 374,
+  "transport": "api-j-cli.exe mcp / stdio",
+  "desktopProcessRequired": false,
+  "discoveredTools": [
+    "analyze_spring_project",
+    "plan_api_workspace_sync",
+    "apply_api_workspace_sync",
+    "create_api_test",
+    "run_api_tests",
+    "get_test_run",
+    "cancel_test_run"
+  ],
+  "analyzedOperations": 6,
+  "syncCounts": {
+    "created": 6,
+    "updated": 0,
+    "orphaned": 0,
+    "conflicts": 0,
+    "unchanged": 0
+  },
+  "writtenFiles": 10,
+  "testPublication": {
+    "status": "ready",
+    "file": "requests/ai/mcp-user-contract-6bf6d98b.yml",
+    "approvalRequired": false
+  },
+  "completedRun": {
+    "runId": "d2d453a4-2408-4225-aa20-77e8f6ae7c27",
+    "status": "completed",
+    "stats": {
+      "total": 1,
+      "completed": 1,
+      "passed": 1,
+      "failed": 0,
+      "assertionsPassed": 5,
+      "assertionsFailed": 0
+    },
+    "reportPath": "<temporary-project>/.api-testing/reports/d2d453a4-2408-4225-aa20-77e8f6ae7c27.json"
+  },
+  "cancelledRun": {
+    "runId": "81dc3350-1b7e-458b-92ce-c2f1e2491828",
+    "status": "cancelled"
+  },
+  "publicNetworkRequests": 0,
+  "temporaryWorkspaceRemoved": true
+}

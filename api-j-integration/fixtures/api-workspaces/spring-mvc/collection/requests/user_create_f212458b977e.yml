@@ -1,0 +1,25 @@
+info:
+  name: 创建
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/users"
+  body:
+    mode: json
+    json: |
+      {
+        "email": "",
+        "displayName": ""
+      }
+
+extensions:
+  api-j:
+    sourceKey: internal.apij.fixture.api.UserController#create(CreateUserRequest)
+    operationId: user_create_f212458b977e
+    status: active
+    sourceLocation:
+      file: src/main/java/internal/apij/fixture/api/UserController.java
+      line: 41
+      character: 11

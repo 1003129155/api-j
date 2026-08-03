@@ -1,0 +1,29 @@
+info:
+  name: 列表
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/users"
+  headers:
+    - name: X-Tenant-Id
+      value: ""
+      disabled: true
+  params:
+    - name: page
+      value: ""
+      type: query
+    - name: size
+      value: ""
+      type: query
+
+extensions:
+  api-j:
+    sourceKey: internal.apij.fixture.api.UserController#list(int,int,String)
+    operationId: user_list_3b73bbac46d2
+    status: active
+    sourceLocation:
+      file: src/main/java/internal/apij/fixture/api/UserController.java
+      line: 27
+      character: 11

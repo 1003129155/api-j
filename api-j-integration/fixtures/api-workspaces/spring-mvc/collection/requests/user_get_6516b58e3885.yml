@@ -1,0 +1,22 @@
+info:
+  name: 获取
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/users/{id}"
+  params:
+    - name: id
+      value: ""
+      type: path
+
+extensions:
+  api-j:
+    sourceKey: internal.apij.fixture.api.UserController#get(long)
+    operationId: user_get_6516b58e3885
+    status: active
+    sourceLocation:
+      file: src/main/java/internal/apij/fixture/api/UserController.java
+      line: 35
+      character: 11

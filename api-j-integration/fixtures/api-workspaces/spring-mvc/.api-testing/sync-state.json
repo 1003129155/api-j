@@ -1,0 +1,246 @@
+{
+  "analyzerVersion": "0.1.0",
+  "entries": {
+    "internal.apij.fixture.api.UserController#create(CreateUserRequest)": {
+      "generatedFileHash": "d826e698aa727e02e732ffafd238445d445162b80935a97cda293af4b5172526",
+      "generatedSnapshot": {
+        "extensions": {
+          "api-j": {
+            "operationId": "user_create_f212458b977e",
+            "sourceKey": "internal.apij.fixture.api.UserController#create(CreateUserRequest)",
+            "sourceLocation": {
+              "character": 11,
+              "file": "src/main/java/internal/apij/fixture/api/UserController.java",
+              "line": 41
+            },
+            "status": "active"
+          }
+        },
+        "http": {
+          "body": {
+            "json": "{\n  \"email\": \"\",\n  \"displayName\": \"\"\n}\n",
+            "mode": "json"
+          },
+          "method": "POST",
+          "url": "{{baseUrl}}/api/users"
+        },
+        "info": {
+          "name": "创建",
+          "seq": 2,
+          "type": "http"
+        }
+      },
+      "operationId": "user_create_f212458b977e",
+      "relativeFile": "requests/user_create_f212458b977e.yml",
+      "sourceHash": "0eb66fbe8c144e6339cb8245d023a7d20e93d511ac8f7a51e1f56fb203497d66",
+      "status": "active"
+    },
+    "internal.apij.fixture.api.UserController#delete(long)": {
+      "generatedFileHash": "e973588b193bbedeca6d61815d967eb0a35ae33d00b43684d2335db6bd7c38a2",
+      "generatedSnapshot": {
+        "extensions": {
+          "api-j": {
+            "operationId": "user_delete_5b936b2d2727",
+            "sourceKey": "internal.apij.fixture.api.UserController#delete(long)",
+            "sourceLocation": {
+              "character": 11,
+              "file": "src/main/java/internal/apij/fixture/api/UserController.java",
+              "line": 57
+            },
+            "status": "active"
+          }
+        },
+        "http": {
+          "method": "DELETE",
+          "params": [
+            {
+              "name": "id",
+              "type": "path",
+              "value": ""
+            }
+          ],
+          "url": "{{baseUrl}}/api/users/{id}"
+        },
+        "info": {
+          "name": "删除",
+          "seq": 3,
+          "type": "http"
+        }
+      },
+      "operationId": "user_delete_5b936b2d2727",
+      "relativeFile": "requests/user_delete_5b936b2d2727.yml",
+      "sourceHash": "67133e098b9df140e77138b723edecd958b032267dd536639bb6324958cef477",
+      "status": "active"
+    },
+    "internal.apij.fixture.api.UserController#get(long)": {
+      "generatedFileHash": "7b726154544e8d93043293ed36bfb052444c8497a76bca15305b346053824acb",
+      "generatedSnapshot": {
+        "extensions": {
+          "api-j": {
+            "operationId": "user_get_6516b58e3885",
+            "sourceKey": "internal.apij.fixture.api.UserController#get(long)",
+            "sourceLocation": {
+              "character": 11,
+              "file": "src/main/java/internal/apij/fixture/api/UserController.java",
+              "line": 35
+            },
+            "status": "active"
+          }
+        },
+        "http": {
+          "method": "GET",
+          "params": [
+            {
+              "name": "id",
+              "type": "path",
+              "value": ""
+            }
+          ],
+          "url": "{{baseUrl}}/api/users/{id}"
+        },
+        "info": {
+          "name": "获取",
+          "seq": 4,
+          "type": "http"
+        }
+      },
+      "operationId": "user_get_6516b58e3885",
+      "relativeFile": "requests/user_get_6516b58e3885.yml",
+      "sourceHash": "7910cfaf79188edcc3ae10f3f802c3ad50ee82381ed59e654fe598990a1516ef",
+      "status": "active"
+    },
+    "internal.apij.fixture.api.UserController#list(int,int,String)": {
+      "generatedFileHash": "10efccbdc9c8b7aad23a9ebec48efce2f1666aa50ec0dd0ac496099574eff9bd",
+      "generatedSnapshot": {
+        "extensions": {
+          "api-j": {
+            "operationId": "user_list_3b73bbac46d2",
+            "sourceKey": "internal.apij.fixture.api.UserController#list(int,int,String)",
+            "sourceLocation": {
+              "character": 11,
+              "file": "src/main/java/internal/apij/fixture/api/UserController.java",
+              "line": 27
+            },
+            "status": "active"
+          }
+        },
+        "http": {
+          "headers": [
+            {
+              "disabled": true,
+              "name": "X-Tenant-Id",
+              "value": ""
+            }
+          ],
+          "method": "GET",
+          "params": [
+            {
+              "name": "page",
+              "type": "query",
+              "value": ""
+            },
+            {
+              "name": "size",
+              "type": "query",
+              "value": ""
+            }
+          ],
+          "url": "{{baseUrl}}/api/users"
+        },
+        "info": {
+          "name": "列表",
+          "seq": 1,
+          "type": "http"
+        }
+      },
+      "operationId": "user_list_3b73bbac46d2",
+      "relativeFile": "requests/user_list_3b73bbac46d2.yml",
+      "sourceHash": "ff511d95c0523df19d644aa074e9dce6a965e963743d12b322506149738c423d",
+      "status": "active"
+    },
+    "internal.apij.fixture.api.UserController#rename(long,String)": {
+      "generatedFileHash": "6f4cb32fe42587f7e36158d012faf4e5352751149ed5a6f230cc86932f5a0d72",
+      "generatedSnapshot": {
+        "extensions": {
+          "api-j": {
+            "operationId": "user_rename_d32ce8a99647",
+            "sourceKey": "internal.apij.fixture.api.UserController#rename(long,String)",
+            "sourceLocation": {
+              "character": 11,
+              "file": "src/main/java/internal/apij/fixture/api/UserController.java",
+              "line": 51
+            },
+            "status": "active"
+          }
+        },
+        "http": {
+          "body": {
+            "json": "\"\"\n",
+            "mode": "json"
+          },
+          "method": "PATCH",
+          "params": [
+            {
+              "name": "id",
+              "type": "path",
+              "value": ""
+            }
+          ],
+          "url": "{{baseUrl}}/api/users/{id}/display-name"
+        },
+        "info": {
+          "name": "Rename",
+          "seq": 6,
+          "type": "http"
+        }
+      },
+      "operationId": "user_rename_d32ce8a99647",
+      "relativeFile": "requests/user_rename_d32ce8a99647.yml",
+      "sourceHash": "44ffe90601ce54e1eb002d7988e513dd6e55c67e61301f993808c54e5af82b1d",
+      "status": "active"
+    },
+    "internal.apij.fixture.api.UserController#replace(long,CreateUserRequest)": {
+      "generatedFileHash": "05fc76e83d336fccec224499c98da2c84286c69aa277f72c6d0e4d4f8838fad2",
+      "generatedSnapshot": {
+        "extensions": {
+          "api-j": {
+            "operationId": "user_replace_1bafbd2d82d1",
+            "sourceKey": "internal.apij.fixture.api.UserController#replace(long,CreateUserRequest)",
+            "sourceLocation": {
+              "character": 11,
+              "file": "src/main/java/internal/apij/fixture/api/UserController.java",
+              "line": 46
+            },
+            "status": "active"
+          }
+        },
+        "http": {
+          "body": {
+            "json": "{\n  \"email\": \"\",\n  \"displayName\": \"\"\n}\n",
+            "mode": "json"
+          },
+          "method": "PUT",
+          "params": [
+            {
+              "name": "id",
+              "type": "path",
+              "value": ""
+            }
+          ],
+          "url": "{{baseUrl}}/api/users/{id}"
+        },
+        "info": {
+          "name": "Replace",
+          "seq": 5,
+          "type": "http"
+        }
+      },
+      "operationId": "user_replace_1bafbd2d82d1",
+      "relativeFile": "requests/user_replace_1bafbd2d82d1.yml",
+      "sourceHash": "53f24b0e91a0e688a4219512aa7a2676dc8098863bd6ace71aa879dd76b47e1f",
+      "status": "active"
+    }
+  },
+  "schemaVersion": 1,
+  "workspaceFormatVersion": "1.0.0"
+}

@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-08-02T10:56:01.819Z",
+  "springBoot": "3.3.5",
+  "compiledJar": true,
+  "analyzedOperations": 6,
+  "syncedOperations": 6,
+  "humanRun": {
+    "total": 1,
+    "completed": 1,
+    "passed": 1,
+    "failed": 0,
+    "assertionsPassed": 0,
+    "assertionsFailed": 0
+  },
+  "aiRun": {
+    "total": 1,
+    "completed": 1,
+    "passed": 1,
+    "failed": 0,
+    "assertionsPassed": 4,
+    "assertionsFailed": 0
+  },
+  "liveEndpoint": "127.0.0.1:3862"
+}

@@ -1,0 +1,256 @@
+{
+  "generatedAt": "2026-08-02T14:01:46.309Z",
+  "scenario": "One newly added GET /api/users/2/snapshot endpoint in an already synchronized Spring project",
+  "methodology": {
+    "execution": "Both generated tests were executed against the same local deterministic HTTP endpoint.",
+    "tokenAccounting": "Estimated tokens, not provider billing usage. Estimate = non-CJK UTF-8 bytes / 4 + one token per CJK/kana character, rounded up.",
+    "counted": "Traditional prompt, AI-authored script, execution feedback; MCP tool arguments, structured results, and optional one-time 7-tool discovery schema.",
+    "excluded": "Shared system prompt, final natural-language summary, transport envelopes, cached prefixes, and local files written without model I/O."
+  },
+  "outcome": {
+    "traditionalCurl": {
+      "passed": true,
+      "assertionCategories": 4
+    },
+    "mcp": {
+      "passed": true,
+      "assertions": 5,
+      "syncCounts": {
+        "created": 1,
+        "updated": 0,
+        "orphaned": 0,
+        "conflicts": 0,
+        "unchanged": 6
+      },
+      "syncItems": [
+        {
+          "status": "created",
+          "operationId": "user_snapshot_d870719cf42e"
+        }
+      ],
+      "writtenFiles": 2
+    }
+  },
+  "traditional": {
+    "generationInput": {
+      "utf8Bytes": 642,
+      "characters": 642,
+      "estimatedTokens": 161
+    },
+    "modelAuthoredOutput": {
+      "utf8Bytes": 708,
+      "characters": 708,
+      "estimatedTokens": 177
+    },
+    "executionFeedback": {
+      "utf8Bytes": 79,
+      "characters": 79,
+      "estimatedTokens": 20
+    },
+    "generationTotal": {
+      "utf8Bytes": 1350,
+      "characters": 1350,
+      "estimatedTokens": 338
+    },
+    "endToEndTotal": {
+      "utf8Bytes": 1429,
+      "characters": 1429,
+      "estimatedTokens": 358
+    }
+  },
+  "mcp": {
+    "oneTimeToolDefinitionOverhead": {
+      "utf8Bytes": 8021,
+      "characters": 8021,
+      "estimatedTokens": 2006
+    },
+    "baselineSetupNotPartOfIncrementalComparison": {
+      "calls": [
+        "plan_api_workspace_sync",
+        "apply_api_workspace_sync"
+      ],
+      "perCall": [
+        {
+          "name": "plan_api_workspace_sync",
+          "arguments": {
+            "utf8Bytes": 315,
+            "characters": 315,
+            "estimatedTokens": 79
+          },
+          "structuredResult": {
+            "utf8Bytes": 689,
+            "characters": 689,
+            "estimatedTokens": 173
+          },
+          "total": {
+            "utf8Bytes": 1004,
+            "characters": 1004,
+            "estimatedTokens": 252
+          }
+        },
+        {
+          "name": "apply_api_workspace_sync",
+          "arguments": {
+            "utf8Bytes": 125,
+            "characters": 125,
+            "estimatedTokens": 32
+          },
+          "structuredResult": {
+            "utf8Bytes": 189,
+            "characters": 189,
+            "estimatedTokens": 48
+          },
+          "total": {
+            "utf8Bytes": 314,
+            "characters": 314,
+            "estimatedTokens": 80
+          }
+        }
+      ],
+      "arguments": {
+        "utf8Bytes": 441,
+        "characters": 441,
+        "estimatedTokens": 111
+      },
+      "structuredResults": {
+        "utf8Bytes": 879,
+        "characters": 879,
+        "estimatedTokens": 220
+      },
+      "total": {
+        "utf8Bytes": 1320,
+        "characters": 1320,
+        "estimatedTokens": 331
+      }
+    },
+    "incrementalGeneration": {
+      "calls": [
+        "plan_api_workspace_sync",
+        "apply_api_workspace_sync"
+      ],
+      "perCall": [
+        {
+          "name": "plan_api_workspace_sync",
+          "arguments": {
+            "utf8Bytes": 264,
+            "characters": 264,
+            "estimatedTokens": 66
+          },
+          "structuredResult": {
+            "utf8Bytes": 385,
+            "characters": 385,
+            "estimatedTokens": 97
+          },
+          "total": {
+            "utf8Bytes": 649,
+            "characters": 649,
+            "estimatedTokens": 163
+          }
+        },
+        {
+          "name": "apply_api_workspace_sync",
+          "arguments": {
+            "utf8Bytes": 218,
+            "characters": 218,
+            "estimatedTokens": 55
+          },
+          "structuredResult": {
+            "utf8Bytes": 327,
+            "characters": 327,
+            "estimatedTokens": 82
+          },
+          "total": {
+            "utf8Bytes": 545,
+            "characters": 545,
+            "estimatedTokens": 137
+          }
+        }
+      ],
+      "arguments": {
+        "utf8Bytes": 483,
+        "characters": 483,
+        "estimatedTokens": 121
+      },
+      "structuredResults": {
+        "utf8Bytes": 713,
+        "characters": 713,
+        "estimatedTokens": 179
+      },
+      "total": {
+        "utf8Bytes": 1196,
+        "characters": 1196,
+        "estimatedTokens": 300
+      }
+    },
+    "executionAndFeedback": {
+      "calls": [
+        "run_api_tests"
+      ],
+      "perCall": [
+        {
+          "name": "run_api_tests",
+          "arguments": {
+            "utf8Bytes": 269,
+            "characters": 269,
+            "estimatedTokens": 68
+          },
+          "structuredResult": {
+            "utf8Bytes": 367,
+            "characters": 367,
+            "estimatedTokens": 92
+          },
+          "total": {
+            "utf8Bytes": 636,
+            "characters": 636,
+            "estimatedTokens": 160
+          }
+        }
+      ],
+      "arguments": {
+        "utf8Bytes": 269,
+        "characters": 269,
+        "estimatedTokens": 68
+      },
+      "structuredResults": {
+        "utf8Bytes": 367,
+        "characters": 367,
+        "estimatedTokens": 92
+      },
+      "total": {
+        "utf8Bytes": 636,
+        "characters": 636,
+        "estimatedTokens": 160
+      }
+    },
+    "incrementalTotalWithoutToolDiscovery": {
+      "utf8Bytes": 1832,
+      "characters": 1832,
+      "estimatedTokens": 460
+    },
+    "incrementalTotalWithOneTimeToolDiscovery": {
+      "utf8Bytes": 9853,
+      "characters": 9853,
+      "estimatedTokens": 2466
+    },
+    "locallyGeneratedArtifacts": [
+      "requests/user_snapshot_d870719cf42e.yml",
+      "requests/ai/user_snapshot_d870719cf42e-3047e0fa.yml",
+      ".api-testing/reports/292cbb65-9bec-4e7a-a610-2bcbe1af42df.json"
+    ]
+  },
+  "comparison": {
+    "generationEstimatedTokenRatioMcpToCurl": 0.89,
+    "endToEndEstimatedTokenRatioWithoutDiscovery": 1.28,
+    "endToEndEstimatedTokenRatioWithDiscovery": 6.89,
+    "modelAuthoredEstimatedTokens": {
+      "traditionalCurlScript": 177,
+      "mcpToolArguments": 189
+    }
+  },
+  "interpretation": [
+    "For one small endpoint, MCP is not token-free: tool arguments and compact structured results still consume model tokens.",
+    "The one-time tool schema is amortized across a chat/session and should not be charged to every endpoint.",
+    "MCP creates and updates collection YAML, test assertions, metadata, and reports locally; those artifact bytes are not model output tokens.",
+    "Traditional curl can be cheaper for a single trivial endpoint, but it provides no synchronized project model, stable regression collection, or structured report unless the AI writes more code."
+  ]
+}

@@ -1,0 +1,29 @@
+info:
+  name: Replace
+  type: http
+  seq: 5
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/users/{id}"
+  params:
+    - name: id
+      value: ""
+      type: path
+  body:
+    mode: json
+    json: |
+      {
+        "email": "",
+        "displayName": ""
+      }
+
+extensions:
+  api-j:
+    sourceKey: internal.apij.fixture.api.UserController#replace(long,CreateUserRequest)
+    operationId: user_replace_1bafbd2d82d1
+    status: active
+    sourceLocation:
+      file: src/main/java/internal/apij/fixture/api/UserController.java
+      line: 46
+      character: 11

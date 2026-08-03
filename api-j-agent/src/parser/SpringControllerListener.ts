@@ -1,0 +1,1176 @@
+// spring-controller-listener.js
+import { ParseTreeListener } from "antlr4ts/tree";
+import { createHash } from "crypto";
+import {
+  ClassDeclarationContext,
+  MethodDeclarationContext,
+  RecordDeclarationContext,
+} from "./JavaParser";
+
+import { ApiEndpoint } from "../types/index.js";
+import { describeMethodName, SupportedLocale } from "../i18n/Locale";
+
+export class SpringControllerListener implements ParseTreeListener {
+  openapi: any;
+  currentClass: string | null;
+  currentClassComment: string | null;
+  basePath: string;
+  currentMethod: any;
+  comments: Map<string, string[]>; // 改为 Map 类型
+  classDefinitions: { [key: string]: any }; // 存储类定义
+  schemaExtends: { [key: string]: string }; // 子类 -> 父类，供 resolveInheritance 合并继承字段
+  endpoints: ApiEndpoint[];
+  filePath: string;
+  packageName: string;
+  controllerClasses: Set<string>;
+
+  // 添加必需的 ParseTreeListener 接口方法
+  visitTerminal(): void {}
+  visitErrorNode(): void {}
+  enterEveryRule(): void {}
+  exitEveryRule(): void {}
+  exitClassDeclaration(): void {}
+
+  constructor(openapiGenerator: any, private readonly locale: SupportedLocale = "zh-CN") {
+    this.openapi = openapiGenerator;
+    this.currentClass = null;
+    this.currentClassComment = null;
+    this.basePath = "";
+    this.currentMethod = null;
+    this.comments = new Map();
+    this.classDefinitions = {}; // 存储类定义
+    this.schemaExtends = {};
+    this.endpoints = [];
+    this.filePath = '';
+    this.packageName = '';
+    this.controllerClasses = new Set();
+  }
+
+  public setSourceContext(filePath: string, source: string): void {
+    this.filePath = filePath;
+    this.packageName = source.match(/\bpackage\s+([\w.]+)\s*;/)?.[1] ?? '';
+    this.currentClass = null;
+    this.currentClassComment = null;
+    this.basePath = '';
+    this.currentMethod = null;
+  }
+
+  // 修改获取注释的辅助方法
+  private getComment(ctx: any): string {
+    const comments = this.comments.get(ctx.text);
+    return comments && comments.length > 0 ? comments[0].replace("//", "").trim() : "";
+  }
+
+  // 从注释中提取 @apiFolder 的值
+  private extractApiFolder(comments: string[]): string {
+    if (!comments || comments.length === 0) return "";
+
+    // 遍历所有注释行，查找 @apiFolder
+    for (const comment of comments) {
+      const match = comment.match(/@apiFolder\s+(.+)/);
+      if (match) {
+        return match[1].trim();
+      }
+    }
+    return "";
+  }
+
+  // 获取类的 apiFolder（从注释中提取）
+  private getClassApiFolder(ctx: any): string {
+    const comments = this.comments.get(ctx.text);
+    return this.extractApiFolder(comments || []);
+  }
+
+  // 修改获取参数注释的辅助方法
+  private findParamComment(ctx: any, paramName: string): string {
+    const comments = this.comments.get(ctx.text);
+    return comments && comments.length > 0 ? comments[0].replace("//", "").trim() : "";
+  }
+
+  // 从方法名生成可读的描述（驼峰转空格分隔）
+  private generateDescriptionFromMethodName(methodName: string): string {
+    return describeMethodName(methodName, this.locale);
+  }
+
+  // 进入类声明（捕获 @RestController 和基础路径）
+  enterClassDeclaration(ctx: ClassDeclarationContext) {
+    const className = ctx.identifier().text;
+    // 直接从类声明获取修饰符
+    const classAnnotations =
+      ctx.parent?.children
+        ?.filter(
+          (child) =>
+            child.constructor.name === "ClassOrInterfaceModifierContext"
+        )
+        .flat() || [];
+
+    // 检查是否是 Spring 控制器
+    const isController = classAnnotations.some(
+      (annot: any) =>
+        annot.text.includes("RestController") ||
+        annot.text.includes("Controller")
+    );
+
+    // 检查是否是 Spring 控制器
+    const isService = classAnnotations.some(
+      (annot: any) =>
+        annot.text.includes("Service") ||
+        annot.text.includes("ServiceImpl")
+    );
+
+    // 检查是否是 Spring 控制器
+    const isRepository = classAnnotations.some(
+      (annot: any) =>
+        annot.text.includes("Mapper") ||
+        annot.text.includes("Repository") ||
+        annot.text.includes("Dao")
+    );
+
+    const isInfrastructure = classAnnotations.some(
+      (annot: any) =>
+        annot.text.includes("SpringBootApplication") ||
+        annot.text.includes("Configuration")
+    );
+
+    if (isController) {
+      this.currentClass = ctx.identifier().text;
+      this.controllerClasses.add(this.packageName ? `${this.packageName}.${this.currentClass}` : this.currentClass);
+
+      // 解析 @Api 注解（Swagger 2）
+      const apiAnnotation = this.extractApiAnnotation(classAnnotations);
+      if (apiAnnotation) {
+        // Prefer the Swagger @Api tag as the endpoint group.
+        if (apiAnnotation.tags) {
+          this.currentClassComment = apiAnnotation.tags;
+        } else if (apiAnnotation.description) {
+          this.currentClassComment = apiAnnotation.description;
+        } else {
+          // 如果 @Api 没有有效属性，回退到注释
+          const apiFolder = this.getClassApiFolder(ctx);
+          this.currentClassComment = apiFolder || this.getComment(ctx);
+        }
+      } else {
+        // 没有 @Api 注解，从注释中提取
+        const apiFolder = this.getClassApiFolder(ctx);
+        this.currentClassComment = apiFolder || this.getComment(ctx);
+      }
+
+      // 提取类级别的 @RequestMapping 路径
+      const requestMapping = classAnnotations.find((annot: any) =>
+        annot.text.startsWith("@RequestMapping")
+      );
+      if (requestMapping) {
+        this.basePath = this.extractAnnotationValue(requestMapping.text);
+      }
+    } else if (isService || isRepository || isInfrastructure) {
+      this.currentClass = null;
+      this.basePath = '';
+      // 如果是服务类或者仓储类，则不解析其字段作为 schema
+    } else {
+      this.currentClass = null;
+      this.basePath = '';
+      // 如果是普通类，解析其字段作为 schema
+      this.parseClassSchema(className, ctx);
+    }
+  }
+
+  enterRecordDeclaration(ctx: RecordDeclarationContext): void {
+    const recordName = ctx.identifier().text;
+    if (this.openapi.hasSchema(recordName)) return;
+
+    const schema: any = {
+      type: "object",
+      properties: {},
+    };
+    const components = ctx.recordHeader().recordComponentList()?.recordComponent() ?? [];
+    for (const component of components) {
+      const componentText = component.text;
+      const componentName = component.identifier().text;
+      const typeContext = component.typeType();
+      const componentType = `${typeContext.classOrInterfaceType()?.text ?? typeContext.primitiveType()?.text ?? "Object"}${"[]".repeat(typeContext.LBRACK().length)}`;
+      schema.properties[componentName] = this.parseFieldSchema(componentType, component);
+      if (/@(?:NotNull|NotBlank|NotEmpty)\b/.test(componentText)) {
+        schema.required ??= [];
+        schema.required.push(componentName);
+      }
+    }
+    this.openapi.addSchema(recordName, schema);
+  }
+
+  // 解析类定义并生成 schema
+  parseClassSchema(className: string, ctx: ClassDeclarationContext) {
+    if (this.openapi.hasSchema(className)) return; // 避免重复解析
+
+    // 记录继承关系（extends 父类），全部解析完后由 resolveInheritance 合并父类字段
+    if (ctx.EXTENDS?.() && ctx.typeType?.()) {
+      const superName = ctx.typeType()!.text.replace(/<.*>$/, "").replace(/\[\]$/, "");
+      if (/^[A-Za-z_]/.test(superName)) {
+        this.schemaExtends[className] = superName;
+      }
+    }
+
+    const schema: {
+      type: string;
+      properties: { [key: string]: any };
+      description: string;
+      required?: string[];
+    } = {
+      type: "object",
+      properties: {},
+      description: "",
+    };
+
+    // 获取类级别的注解
+    const classAnnotations =
+      ctx.parent?.children
+        ?.filter(
+          (child) =>
+            child.constructor.name === "ClassOrInterfaceModifierContext"
+        )
+        .flat() || [];
+
+    // 解析 @ApiModel 注解（Swagger 2）
+    const apiModel = this.extractApiModelAnnotation(classAnnotations);
+    if (apiModel && apiModel.description) {
+      schema.description = apiModel.description;
+    } else {
+      // 没有 @ApiModel 注解，使用类注释
+      const classComment = this.getComment(ctx);
+      if (classComment) {
+        schema.description = classComment;
+      }
+    }
+
+    // 遍历类体，提取字段
+    ctx
+      .classBody()
+      .classBodyDeclaration()
+      .forEach((decl) => {
+        const fieldDecl = decl.memberDeclaration()?.fieldDeclaration();
+        if (fieldDecl) {
+          const fieldType = fieldDecl.typeType().text;
+          const fieldName = fieldDecl
+            .variableDeclarators()
+            .variableDeclarator(0)
+            .variableDeclaratorId()
+            .identifier().text;
+
+          // 解析字段 schema
+          const fieldSchema = this.parseFieldSchema(fieldType, fieldDecl);
+
+          // 解析 @ApiModelProperty 注解（Swagger 2）
+          const apiModelPropertyText = this.findApiModelProperty(decl);
+          if (apiModelPropertyText) {
+            const apiModelProperty = this.extractApiModelPropertyAnnotation(apiModelPropertyText);
+            if (apiModelProperty) {
+              // 跳过 hidden 字段
+              if (apiModelProperty.hidden) {
+                return;
+              }
+
+              // 使用注解值覆盖
+              if (apiModelProperty.value) {
+                fieldSchema.description = apiModelProperty.value;
+              }
+              if (apiModelProperty.required) {
+                // OpenAPI 3.0 中 required 是对象 schema 级别的字段名数组，
+                // 不是属性 schema 上的布尔值；错误层级会让下游把字段当成可选。
+                if (!schema.required) {
+                  schema.required = [];
+                }
+                schema.required.push(fieldName);
+              }
+              if (apiModelProperty.example) {
+                fieldSchema.example = apiModelProperty.example;
+              }
+              if (apiModelProperty.allowableValues) {
+                // 解析 allowableValues，如 "range[2,50]" 或 "1,2,3"
+                const rangeMatch = apiModelProperty.allowableValues.match(/range\[(\d+),(\d+)\]/);
+                if (rangeMatch) {
+                  fieldSchema.minimum = parseInt(rangeMatch[1]);
+                  fieldSchema.maximum = parseInt(rangeMatch[2]);
+                } else {
+                  // 枚举值，如 "1,2,3"
+                  fieldSchema.enum = apiModelProperty.allowableValues.split(',').map(v => v.trim());
+                }
+              }
+            }
+          } else {
+            // 没有 @ApiModelProperty 注解，使用字段注释
+            const fieldComment = this.findParamComment(fieldDecl, fieldName);
+            if (fieldComment) {
+              fieldSchema.description = fieldComment.trim();
+            }
+          }
+
+          // JSR-303/380 校验注解（@NotNull/@NotBlank/@NotEmpty）也视为必填。
+          // 很多项目不用 @ApiModelProperty(required=true) 而是用校验注解表达必填，
+          // 这里一并映射进对象级 required 数组，供标准 OpenAPI 下游正确读取。
+          if (this.hasRequiredValidation(decl)) {
+            if (!schema.required) {
+              schema.required = [];
+            }
+            if (!schema.required.includes(fieldName)) {
+              schema.required.push(fieldName);
+            }
+          }
+
+          schema.properties[fieldName] = fieldSchema;
+        }
+      });
+
+    // 注册 schema
+    this.openapi.addSchema(className, schema);
+  }
+
+  // 全部文件解析完后调用：把父类（extends）的字段和必填合并进子类 schema。
+  // 很多项目把公共字段（如签名 sign、业务线 busType，且常带 JSR-303 必填）放在 BaseCmd 等父类里，
+  // 不合并的话子类 schema 会整段丢失这些字段及其必填。子类同名字段优先。
+  resolveInheritance() {
+    const schemas = this.openapi.openapi.components.schemas;
+
+    const merge = (name: string, seen: Set<string>) => {
+      const parentName = this.schemaExtends[name];
+      if (!parentName || seen.has(name)) return;
+      seen.add(name);
+      merge(parentName, seen); // 先把祖父类并进父类，再并进子类（支持多级继承）
+
+      const child = schemas[name];
+      const parent = schemas[parentName];
+      if (!child || !parent || !parent.properties) return;
+
+      // 父字段并入子（子同名字段优先）
+      child.properties = { ...parent.properties, ...child.properties };
+
+      // 必填取并集，且只保留合并后确实存在的字段
+      if (Array.isArray(parent.required) && parent.required.length > 0) {
+        const req = new Set<string>(child.required || []);
+        parent.required.forEach((f: string) => req.add(f));
+        child.required = [...req].filter((f) => child.properties[f]);
+      }
+    };
+
+    Object.keys(this.schemaExtends).forEach((name) => merge(name, new Set()));
+  }
+
+  // 解析字段类型（支持嵌套对象、集合类型和枚举）
+  parseFieldSchema(fieldType: string, decl: any) {
+    const schema: {
+      type?: string;
+      description?: string;
+      items?: any;
+      $ref?: string;
+      enum?: any[];
+      example?: string;
+      minimum?: number;
+      maximum?: number;
+    } = {
+      type: this.mapJavaTypeToOpenAPI(fieldType),
+      // description 将在 parseClassSchema 中根据 @ApiModelProperty 设置
+    };
+
+    // 处理集合类型（如 List<User>）
+    if (fieldType.startsWith("List<") || fieldType.startsWith("Set<") || fieldType.startsWith("Collection<")) {
+      const itemType = fieldType.match(/<([^>]+)>/)?.[1];
+      if (itemType) {
+        schema.type = "array";
+        schema.items = this.parseFieldSchema(itemType, decl);
+      }
+    }
+    // 处理数组类型（如 String[], User[]）
+    else if (fieldType.endsWith("[]")) {
+      const baseType = fieldType.slice(0, -2);
+      schema.type = "array";
+      schema.items = this.parseFieldSchema(baseType, decl);
+    }
+    // 处理 Map<K, V> 类型
+    else if (fieldType.startsWith("Map<")) {
+      schema.type = "object";
+      const valueType = fieldType.match(/^Map<[^,]+,(.+)>$/)?.[1];
+      if (valueType) {
+        (schema as any).additionalProperties = this.parseFieldSchema(valueType, decl);
+      }
+    }
+    // 判断是否为 Java 基本类型或包装类，如果是则不需要 $ref
+    else if (this.isBasicType(fieldType)) {
+      // 已经在上面设置了 type，不需要额外处理
+    }
+    // 处理嵌套对象（如 User）- 自定义类型
+    else if (/^[A-Z]/.test(fieldType)) {
+      if (!this.openapi.hasSchema(fieldType)) {
+        const classCtx = this.classDefinitions[fieldType];
+        if (classCtx) {
+          this.parseClassSchema(fieldType, classCtx);
+        }
+      }
+      schema.$ref = `#/components/schemas/${fieldType}`;
+      // 删除 type，因为使用了 $ref
+      delete schema.type;
+    }
+    // 处理枚举类型
+    else if (fieldType.endsWith("Enum")) {
+      schema.enum = this.parseEnumValues(fieldType);
+    }
+
+    return schema;
+  }
+
+  // 判断是否为 Java 基本类型或包装类
+  private isBasicType(type: string): boolean {
+    const basicTypes = [
+      // 基本类型
+      "int", "long", "short", "byte", "float", "double", "boolean", "char",
+      // 包装类
+      "Integer", "Long", "Short", "Byte", "Float", "Double", "Boolean", "Character",
+      // 常用类型
+      "String", "BigDecimal", "BigInteger",
+      "LocalDateTime", "LocalDate", "LocalTime", "Date", "Timestamp", "Object"
+    ];
+    return basicTypes.includes(type);
+  }
+
+  // 解析枚举值
+  parseEnumValues(enumType: string) {
+    // 在实际项目中，可以通过遍历 AST 查找枚举定义
+    return []; // 这里简化实现
+  }
+
+  // 解析请求体的 schema（支持泛型类型）
+  private parseRequestBodySchema(paramType: string): any {
+    // 处理 List<T>、Set<T> 等集合类型
+    const collectionMatch = paramType.match(/^(List|Set|Collection)<(.+)>$/);
+    if (collectionMatch) {
+      const itemType = collectionMatch[2];
+      return {
+        type: "array",
+        items: this.parseRequestBodySchema(itemType),
+      };
+    }
+
+    // 处理 Map<K, V> 类型
+    const mapMatch = paramType.match(/^Map<(.+),\s*(.+)>$/);
+    if (mapMatch) {
+      return {
+        type: "object",
+        additionalProperties: this.parseRequestBodySchema(mapMatch[2]),
+      };
+    }
+
+    // 处理数组类型（如 String[], Long[]）
+    if (paramType.endsWith("[]")) {
+      const baseType = paramType.slice(0, -2);
+      return {
+        type: "array",
+        items: this.parseRequestBodySchema(baseType),
+      };
+    }
+
+    // 判断是否为 Java 基本类型或包装类
+    const basicTypes = [
+      "int", "Integer", "long", "Long", "float", "Float", "double", "Double",
+      "boolean", "Boolean", "String", "BigDecimal", "BigInteger",
+      "LocalDateTime", "LocalDate", "LocalTime", "Date", "Object"
+    ];
+
+    if (basicTypes.includes(paramType)) {
+      return {
+        type: this.mapJavaTypeToOpenAPI(paramType),
+      };
+    }
+
+    // 其他类型使用 $ref 引用 schema
+    return {
+      $ref: `#/components/schemas/${paramType}`,
+    };
+  }
+
+  // 解析响应类型的 schema（支持泛型包装类）
+  private parseResponseSchema(returnType: string): any {
+    // 处理 ResponseEntity<T> 包装类
+    if (returnType.startsWith("ResponseEntity<") && returnType.endsWith(">")) {
+      const innerType = returnType.slice(14, -1); // 去掉 ResponseEntity< 和 >
+      return this.parseResponseSchema(innerType);
+    }
+
+    // 处理 List<T>、Set<T> 等集合类型
+    const collectionMatch = returnType.match(/^(List|Set|Collection)<(.+)>$/);
+    if (collectionMatch) {
+      const itemType = collectionMatch[2];
+      return {
+        type: "array",
+        items: this.parseResponseSchema(itemType),
+      };
+    }
+
+    // 处理 Map<K, V> 类型
+    const mapMatch = returnType.match(/^Map<(.+),\s*(.+)>$/);
+    if (mapMatch) {
+      return {
+        type: "object",
+        additionalProperties: this.parseResponseSchema(mapMatch[2]),
+      };
+    }
+
+    // 处理数组类型（如 String[], User[]）
+    if (returnType.endsWith("[]")) {
+      const baseType = returnType.slice(0, -2);
+      return {
+        type: "array",
+        items: this.parseResponseSchema(baseType),
+      };
+    }
+
+    // 处理常见的泛型包装类（如 ApiResponse<T>, Result<T>, R<T>, AjaxResult 等）
+    const genericWrapperMatch = returnType.match(/^(ApiResponse|Result|R|AjaxResult|Response|CommonResult)<(.+)>$/);
+    if (genericWrapperMatch) {
+      const wrapperName = genericWrapperMatch[1];
+      const genericType = genericWrapperMatch[2];
+      // 生成具体的泛型 schema（如 ApiResponse_User）
+      return this.generateGenericWrapperSchema(wrapperName, genericType);
+    }
+
+    // 处理其他泛型类（如 PageResponse<User>, CustomWrapper<T> 等）
+    const genericMatch = returnType.match(/^([A-Z][a-zA-Z0-9]*)<(.+)>$/);
+    if (genericMatch) {
+      const wrapperName = genericMatch[1];
+      const genericType = genericMatch[2];
+      // 为任意泛型类生成 schema
+      return this.generateGenericWrapperSchema(wrapperName, genericType);
+    }
+
+    // 判断是否为 Java 基本类型或包装类
+    const basicTypes = [
+      "int", "Integer", "long", "Long", "float", "Float", "double", "Double",
+      "boolean", "Boolean", "String", "BigDecimal", "BigInteger",
+      "LocalDateTime", "LocalDate", "LocalTime", "Date", "Object", "void", "Void"
+    ];
+
+    if (basicTypes.includes(returnType)) {
+      return {
+        type: this.mapJavaTypeToOpenAPI(returnType),
+      };
+    }
+
+    // 其他自定义类型使用 $ref 引用 schema
+    return {
+      $ref: `#/components/schemas/${returnType}`,
+    };
+  }
+
+  // 生成泛型包装类的具体 schema（如 ApiResponse<User> -> ApiResponse_User）
+  private generateGenericWrapperSchema(wrapperName: string, genericType: string): any {
+    // 生成具体的 schema 名称
+    const specificSchemaName = `${wrapperName}_${genericType.replace(/[<>,\s]/g, '_')}`;
+
+    // 如果已经存在，直接返回引用
+    if (this.openapi.hasSchema(specificSchemaName)) {
+      return { $ref: `#/components/schemas/${specificSchemaName}` };
+    }
+
+    // 创建新的 schema
+    const schema: any = {
+      type: "object",
+      properties: {},
+      description: `${wrapperName}<${genericType}>`,
+    };
+
+    // 常见的包装类字段
+    const commonFields = this.getCommonWrapperFields(wrapperName);
+
+    // 设置每个字段
+    for (const [fieldName, fieldType] of Object.entries(commonFields)) {
+      if (fieldType === 'T' || fieldType === 'DATA') {
+        // 泛型字段，使用实际类型
+        schema.properties[fieldName] = this.parseResponseSchema(genericType);
+      } else if (typeof fieldType === 'string') {
+        schema.properties[fieldName] = { type: fieldType };
+      }
+    }
+
+    // 注册 schema
+    this.openapi.addSchema(specificSchemaName, schema);
+
+    return { $ref: `#/components/schemas/${specificSchemaName}` };
+  }
+
+  // 获取常见包装类的字段定义
+  private getCommonWrapperFields(wrapperName: string): { [key: string]: any } {
+    // 常见的响应包装类字段映射
+    const wrapperFieldsMap: { [key: string]: { [key: string]: any } } = {
+      'ApiResponse': {
+        'code': 'integer',
+        'message': 'string',
+        'msg': 'string',
+        'data': 'T',
+      },
+      'Result': {
+        'code': 'integer',
+        'message': 'string',
+        'msg': 'string',
+        'data': 'T',
+      },
+      'R': {
+        'code': 'integer',
+        'message': 'string',
+        'msg': 'string',
+        'data': 'T',
+      },
+      'Response': {
+        'code': 'integer',
+        'message': 'string',
+        'msg': 'string',
+        'data': 'T',
+      },
+      'AjaxResult': {
+        'code': 'integer',
+        'message': 'string',
+        'msg': 'string',
+        'data': 'T',
+      },
+      'CommonResult': {
+        'code': 'integer',
+        'message': 'string',
+        'msg': 'string',
+        'data': 'T',
+      },
+    };
+
+    return wrapperFieldsMap[wrapperName] || { 'data': 'T' };
+  }
+
+  // 进入方法声明（捕获 @GetMapping/@PostMapping 等）
+  enterMethodDeclaration(ctx: MethodDeclarationContext) {
+    if (!this.currentClass) return;
+
+    // 修复 modifier 访问方式
+    const methodAnnotations =
+      ctx.parent?.parent?.children
+        ?.filter((child) => child.constructor.name === "ModifierContext")
+        .map((mod: any) => mod.classOrInterfaceModifier()?.annotation())
+        .filter(Boolean)
+        .flat() || [];
+
+    const httpMethodAnnotation = methodAnnotations.find((annot: any) =>
+      [
+        "GetMapping",
+        "PostMapping",
+        "PutMapping",
+        "PatchMapping",
+        "DeleteMapping",
+        "RequestMapping",
+      ].some((name) => annot.text.startsWith(`@${name}`))
+    );
+
+    if (!httpMethodAnnotation) {
+      return; // 不清空 currentMethod，只是返回
+    }
+
+    // 解析 HTTP 方法和路径
+    const annotationText = httpMethodAnnotation.text;
+    const httpMethod = this.extractHttpMethod(annotationText);
+    const path = this.joinPaths(this.basePath, this.extractAnnotationValue(annotationText));
+
+    // 初始化 OpenAPI Operation 对象
+    this.currentMethod = {
+      path,
+      method: httpMethod.toLowerCase(),
+      operation: {
+        summary: "",
+        tags: ["api-J" + "/" + this.currentClassComment],
+        description: "",
+        parameters: [],
+        responses: {
+          200: { description: "OK" },
+        },
+      },
+    };
+
+    // 解析 @ApiOperation 注解（Swagger 2）
+    const apiOperation = this.extractApiOperationAnnotation(methodAnnotations);
+
+    // 获取方法注释
+    const methodComment = this.getComment(ctx);
+    const methodName = ctx.identifier()?.text || "";
+
+    // 优先使用 @ApiOperation 注解，其次使用注释
+    if (apiOperation) {
+      // value 用作 summary
+      this.currentMethod.operation.summary = apiOperation.value || "";
+      // notes 用作 description
+      this.currentMethod.operation.description = apiOperation.notes || apiOperation.value || "";
+
+      // 如果有 response 属性，覆盖返回类型
+      if (apiOperation.response) {
+        let responseSchema: any;
+        if (apiOperation.responseContainer === 'List') {
+          responseSchema = {
+            type: "array",
+            items: { $ref: `#/components/schemas/${apiOperation.response}` }
+          };
+        } else {
+          responseSchema = { $ref: `#/components/schemas/${apiOperation.response}` };
+        }
+        this.currentMethod.operation.responses["200"].content = {
+          "application/json": {
+            schema: responseSchema,
+          },
+        };
+      }
+    } else if (methodComment) {
+      // 没有 @ApiOperation 注解，使用注释
+      this.currentMethod.operation.description = methodComment;
+      this.currentMethod.operation.summary = methodComment;
+    } else {
+      // 如果没有注释和注解，使用方法名生成描述
+      const generatedDesc = this.generateDescriptionFromMethodName(methodName);
+      this.currentMethod.operation.description = generatedDesc;
+      this.currentMethod.operation.summary = generatedDesc;
+    }
+
+    // 提取方法参数
+    const paramsCtx = ctx.formalParameters().formalParameterList();
+    if (paramsCtx) {
+      paramsCtx.formalParameter().forEach((paramCtx) => {
+        const paramAnnotations = paramCtx
+          .variableModifier()
+          ?.flatMap((mod) => mod.annotation()?.text || []);
+        const paramType = paramCtx.typeType().text;
+        const paramName = paramCtx.variableDeclaratorId().identifier().text;
+
+        // 解析参数位置和类型
+        let paramLocation: "path" | "query" | "header" | "body" = "query";
+        if (paramAnnotations?.some((a) => a.includes("PathVariable"))) {
+          paramLocation = "path";
+        } else if (paramAnnotations?.some((a) => a.includes("RequestHeader"))) {
+          paramLocation = "header";
+        } else if (paramAnnotations?.some((a) => a.includes("RequestBody"))) {
+          paramLocation = "body";
+          // 处理 @RequestBody 的 schema
+          this.currentMethod.operation.requestBody = {
+            content: {
+              "application/json": {
+                schema: this.parseRequestBodySchema(paramType),
+              },
+            },
+          };
+        }
+
+        // 解析 @ApiParam 注解（Swagger 2）
+        const apiParamAnnotation = paramAnnotations?.find((a) => a.startsWith("@ApiParam("));
+        let paramDescription = "";
+        let paramRequired = false;
+        let paramExample: string | undefined;
+
+        if (apiParamAnnotation) {
+          const apiParam = this.extractApiParamAnnotation(apiParamAnnotation);
+          if (apiParam) {
+            paramDescription = apiParam.value || "";
+            paramRequired = apiParam.required || false;
+            paramExample = apiParam.example;
+          }
+        }
+
+        // 解析 @RequestParam 注解：Spring 中默认 required=true，仅当显式 required = false 时才可选。
+        // 原先只看 @ApiParam，导致没写 @ApiParam 的查询参数全部被标成可选。
+        const requestParamAnnotation = paramAnnotations?.find((a) => a.includes("RequestParam"));
+        let requestParamRequired = false;
+        if (requestParamAnnotation) {
+          requestParamRequired = !/required\s*=\s*false/.test(requestParamAnnotation);
+        }
+
+        // 构建参数对象
+        if (paramLocation === "body") {
+          return;
+        }
+
+        const springParameterAnnotation = paramAnnotations?.find((annotation) =>
+          /@(PathVariable|RequestParam|RequestHeader)\b/.test(annotation)
+        );
+        const declaredName = springParameterAnnotation?.match(/(?:name|value)\s*=\s*"([^"]+)"/)?.[1]
+          ?? springParameterAnnotation?.match(/@\w+\("([^"]+)"\)/)?.[1];
+        const springRequired = springParameterAnnotation
+          ? !/required\s*=\s*false/.test(springParameterAnnotation)
+          : false;
+
+        const paramObj: any = {
+          name: declaredName || paramName,
+          in: paramLocation,
+          schema: { type: this.mapJavaTypeToOpenAPI(paramType) },
+          description: paramDescription,
+          required: paramRequired || requestParamRequired || springRequired || paramLocation === "path",
+        };
+
+        // 添加 example
+        if (paramExample) {
+          paramObj.example = paramExample;
+        }
+
+        this.currentMethod.operation.parameters.push(paramObj);
+      });
+    }
+
+    // 提取返回类型 - 修改为使用 $ref
+    const returnType = ctx.typeTypeOrVoid().text;
+    if (returnType !== "void" && returnType !== "Void") {
+      const responseSchema = this.parseResponseSchema(returnType);
+      if (responseSchema) {
+        this.currentMethod.operation.responses["200"].content = {
+          "application/json": {
+            schema: responseSchema,
+          },
+        };
+      }
+    }
+  }
+
+  // 辅助方法：映射 Java 类型到 OpenAPI 类型
+  mapJavaTypeToOpenAPI(javaType: string) {
+    const typeMap: { [key: string]: string } = {
+      int: "integer",
+      Integer: "integer",
+      long: "integer",
+      Long: "integer",
+      short: "integer",
+      Short: "integer",
+      byte: "integer",
+      Byte: "integer",
+      float: "number",
+      Float: "number",
+      double: "number",
+      Double: "number",
+      BigDecimal: "number",
+      BigInteger: "integer",
+      String: "string",
+      boolean: "boolean",
+      Boolean: "boolean",
+      List: "array",
+      Set: "array",
+      Collection: "array",
+      Map: "object",
+      Object: "object",
+      LocalDateTime: "string",
+      LocalDate: "string",
+      LocalTime: "string",
+      Date: "string",
+      Timestamp: "string",
+    };
+    return typeMap[javaType] || "object";
+  }
+
+  // 提取注解值（如 @GetMapping("/users") → "/users"）
+  extractAnnotationValue(annotationText: string): string {
+    // 先尝试匹配 value 属性
+    const namedPathMatch = annotationText.match(/(?:value|path)\s*=\s*"([^"]+)"/);
+    if (namedPathMatch) return namedPathMatch[1];
+
+    // 再尝试匹配直接的路径字符串
+    const pathMatch = annotationText.match(/@[^(]+\("([^"]+)"\)/);
+    if (pathMatch) return pathMatch[1];
+
+    return "";
+  }
+
+  // ============ Swagger 2 注解解析方法 ============
+
+  /**
+   * 解析 @Api 注解（类级别）
+   * @example @Api(tags = "user", description = "用户管理接口")
+   */
+  private extractApiAnnotation(annotations: any[]): { tags?: string; description?: string } | null {
+    const apiAnnotation = annotations.find((annot: any) =>
+      annot.text.startsWith("@Api(")
+    );
+    if (!apiAnnotation) return null;
+
+    const text = apiAnnotation.text;
+    const result: { tags?: string; description?: string } = {};
+
+    // 提取 tags 属性
+    const tagsMatch = text.match(/tags\s*=\s*"([^"]+)"/);
+    if (tagsMatch) {
+      result.tags = tagsMatch[1];
+    }
+
+    // 提取 description 属性
+    const descMatch = text.match(/description\s*=\s*"([^"]+)"/);
+    if (descMatch) {
+      result.description = descMatch[1];
+    }
+
+    return Object.keys(result).length > 0 ? result : null;
+  }
+
+  /**
+   * 解析 @ApiOperation 注解（方法级别）
+   * @example @ApiOperation(value = "获取用户列表", notes = "详细说明", response = User.class)
+   */
+  private extractApiOperationAnnotation(annotations: any[]): { value?: string; notes?: string; response?: string; responseContainer?: string } | null {
+    const apiOpAnnotation = annotations.find((annot: any) =>
+      annot.text.startsWith("@ApiOperation(")
+    );
+    if (!apiOpAnnotation) return null;
+
+    const text = apiOpAnnotation.text;
+    const result: { value?: string; notes?: string; response?: string; responseContainer?: string } = {};
+
+    // 提取 value 属性（用作 summary）
+    const valueMatch = text.match(/value\s*=\s*"([^"]+)"/);
+    if (valueMatch) {
+      result.value = valueMatch[1];
+    }
+
+    // 提取 notes 属性（用作 description）
+    const notesMatch = text.match(/notes\s*=\s*"([^"]+)"/);
+    if (notesMatch) {
+      result.notes = notesMatch[1];
+    }
+
+    // 提取 response 属性
+    const responseMatch = text.match(/response\s*=\s*([A-Za-z0-9_]+)\.class/);
+    if (responseMatch) {
+      result.response = responseMatch[1];
+    }
+
+    // 提取 responseContainer 属性
+    const containerMatch = text.match(/responseContainer\s*=\s*"([^"]+)"/);
+    if (containerMatch) {
+      result.responseContainer = containerMatch[1];
+    }
+
+    return Object.keys(result).length > 0 ? result : null;
+  }
+
+  /**
+   * 解析 @ApiParam 注解（参数级别）
+   * @example @ApiParam(name = "id", value = "用户ID", required = true, example = "1")
+   */
+  private extractApiParamAnnotation(annotationText: string): { name?: string; value?: string; required?: boolean; example?: string } | null {
+    if (!annotationText.startsWith("@ApiParam(")) return null;
+
+    const result: { name?: string; value?: string; required?: boolean; example?: string } = {};
+
+    // 提取 name 属性
+    const nameMatch = annotationText.match(/name\s*=\s*"([^"]+)"/);
+    if (nameMatch) {
+      result.name = nameMatch[1];
+    }
+
+    // 提取 value 属性（用作 description）
+    const valueMatch = annotationText.match(/value\s*=\s*"([^"]+)"/);
+    if (valueMatch) {
+      result.value = valueMatch[1];
+    }
+
+    // 提取 required 属性
+    const requiredMatch = annotationText.match(/required\s*=\s*(true|false)/);
+    if (requiredMatch) {
+      result.required = requiredMatch[1] === 'true';
+    }
+
+    // 提取 example 属性
+    const exampleMatch = annotationText.match(/example\s*=\s*"([^"]+)"/);
+    if (exampleMatch) {
+      result.example = exampleMatch[1];
+    }
+
+    return Object.keys(result).length > 0 ? result : null;
+  }
+
+  /**
+   * 解析 @ApiModel 注解（模型类级别）
+   * @example @ApiModel(description = "创建用户请求")
+   */
+  private extractApiModelAnnotation(annotations: any[]): { description?: string } | null {
+    const apiModelAnnotation = annotations.find((annot: any) =>
+      annot.text.startsWith("@ApiModel(")
+    );
+    if (!apiModelAnnotation) return null;
+
+    const text = apiModelAnnotation.text;
+    const result: { description?: string } = {};
+
+    // 提取 description 属性
+    const descMatch = text.match(/description\s*=\s*"([^"]+)"/);
+    if (descMatch) {
+      result.description = descMatch[1];
+    }
+
+    return Object.keys(result).length > 0 ? result : null;
+  }
+
+  /**
+   * 解析 @ApiModelProperty 注解（字段级别）
+   * @example @ApiModelProperty(value = "用户名", required = true, example = "zhangsan", allowableValues = "range[2,50]")
+   */
+  private extractApiModelPropertyAnnotation(annotationText: string): { value?: string; required?: boolean; example?: string; allowableValues?: string; hidden?: boolean } | null {
+    if (!annotationText.includes("@ApiModelProperty")) return null;
+
+    const result: { value?: string; required?: boolean; example?: string; allowableValues?: string; hidden?: boolean } = {};
+
+    // 提取 value 属性（用作 description）
+    const valueMatch = annotationText.match(/value\s*=\s*"([^"]+)"/);
+    if (valueMatch) {
+      result.value = valueMatch[1];
+    }
+
+    // 提取 required 属性
+    const requiredMatch = annotationText.match(/required\s*=\s*(true|false)/);
+    if (requiredMatch) {
+      result.required = requiredMatch[1] === 'true';
+    }
+
+    // 提取 example 属性
+    const exampleMatch = annotationText.match(/example\s*=\s*"([^"]+)"/);
+    if (exampleMatch) {
+      result.example = exampleMatch[1];
+    }
+
+    // 提取 allowableValues 属性
+    const allowableMatch = annotationText.match(/allowableValues\s*=\s*"([^"]+)"/);
+    if (allowableMatch) {
+      result.allowableValues = allowableMatch[1];
+    }
+
+    // 提取 hidden 属性
+    const hiddenMatch = annotationText.match(/hidden\s*=\s*(true|false)/);
+    if (hiddenMatch) {
+      result.hidden = hiddenMatch[1] === 'true';
+    }
+
+    return Object.keys(result).length > 0 ? result : null;
+  }
+
+  /**
+   * 从字段声明的修饰符中查找 @ApiModelProperty 注解
+   */
+  private findApiModelProperty(decl: any): string | null {
+    // decl 是 ClassBodyDeclarationContext，使用 modifier() 方法获取修饰符
+    const modifiers = decl.modifier?.() || [];
+
+    for (const mod of modifiers) {
+      const classOrInterfaceMod = mod.classOrInterfaceModifier?.();
+      if (classOrInterfaceMod) {
+        const annot = classOrInterfaceMod.annotation?.();
+        if (annot && annot.text && annot.text.includes("@ApiModelProperty")) {
+          return annot.text;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  // 字段是否带 JSR-303/380 必填校验注解（@NotNull/@NotBlank/@NotEmpty）
+  private hasRequiredValidation(decl: any): boolean {
+    const modifiers = decl.modifier?.() || [];
+    for (const mod of modifiers) {
+      const classOrInterfaceMod = mod.classOrInterfaceModifier?.();
+      const annot = classOrInterfaceMod?.annotation?.();
+      if (annot && annot.text && /^@(NotNull|NotBlank|NotEmpty)\b/.test(annot.text)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // 提取 HTTP 方法（如 @GetMapping → get）
+  extractHttpMethod(annotationText: string): string {
+    if (annotationText.startsWith("@GetMapping")) return "get";
+    if (annotationText.startsWith("@PostMapping")) return "post";
+    if (annotationText.startsWith("@PutMapping")) return "put";
+    if (annotationText.startsWith("@PatchMapping")) return "patch";
+    if (annotationText.startsWith("@DeleteMapping")) return "delete";
+    if (annotationText.startsWith("@RequestMapping")) {
+      // 尝试从 method 属性获取
+      const methodMatch = annotationText.match(/method\s*=\s*([^,\s)]+)/);
+      if (methodMatch) {
+        return methodMatch[1].replace(/^RequestMethod\./, "").toLowerCase();
+      }
+    }
+    return "get"; // 默认为 GET
+  }
+
+  // 退出方法时保存到 OpenAPI
+  private joinPaths(basePath: string, methodPath: string): string {
+    const joined = `${basePath}/${methodPath}`.replace(/\/{2,}/g, "/");
+    if (!joined || joined === "/") return "/";
+    const normalized = joined.startsWith("/") ? joined : `/${joined}`;
+    return normalized.length > 1 ? normalized.replace(/\/$/, "") : normalized;
+  }
+
+  private createSourceIdentity(ctx: MethodDeclarationContext): {
+    sourceKey: string;
+    operationId: string;
+    controllerClass: string;
+    javaMethod: string;
+  } {
+    const controllerClass = this.packageName && this.currentClass
+      ? `${this.packageName}.${this.currentClass}`
+      : this.currentClass || "UnknownController";
+    const javaMethod = ctx.identifier()?.text || "unknown";
+    const parameterTypes = ctx.formalParameters().formalParameterList()
+      ?.formalParameter()
+      .map((parameter) => eraseJavaType(parameter.typeType().text)) ?? [];
+    const sourceKey = `${controllerClass}#${javaMethod}(${parameterTypes.join(",")})`;
+    const controllerName = (this.currentClass || "controller")
+      .replace(/Controller$/, "")
+      .replace(/[^A-Za-z0-9_]/g, "_")
+      .replace(/^./, (value) => value.toLowerCase());
+    const hash = createHash("sha256").update(sourceKey).digest("hex").slice(0, 12);
+    return {
+      sourceKey,
+      operationId: `${controllerName}_${javaMethod}_${hash}`,
+      controllerClass,
+      javaMethod,
+    };
+  }
+
+  exitMethodDeclaration(ctx: MethodDeclarationContext) {
+    // 添加日志以便调试
+    if (this.currentMethod) {
+      try {
+        const identity = this.createSourceIdentity(ctx);
+        this.openapi.addPath(
+          this.currentMethod.method,
+          this.currentMethod.path,
+          this.currentMethod.operation
+        );
+        this.endpoints.push({
+          id: identity.sourceKey,
+          ...identity,
+          path: `${this.currentMethod.path}`,
+          method: `${this.currentMethod.method}`,
+          description: `${this.currentMethod.operation.description}`,
+          parameters: this.currentMethod.operation.parameters,
+          responses: this.currentMethod.operation.responses,
+          requestBody: this.currentMethod.operation.requestBody,
+          group: `${this.currentClassComment}`,
+          location: {
+            filePath: this.filePath,
+            line: ctx.start.line,
+            character: ctx.start.charPositionInLine
+          }
+        })
+      } catch (error) {
+        console.error("Error adding path to OpenAPI:", error);
+      }
+      this.currentMethod = null;
+    }
+  }
+
+}
+
+function eraseJavaType(type: string): string {
+  let result = "";
+  let depth = 0;
+  for (const character of type) {
+    if (character === "<") {
+      depth += 1;
+    } else if (character === ">") {
+      depth = Math.max(0, depth - 1);
+    } else if (depth === 0) {
+      result += character;
+    }
+  }
+  return result;
+}

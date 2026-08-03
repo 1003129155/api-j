@@ -1,0 +1,151 @@
+{
+  "name": "api-j-agent",
+  "displayName": "api-J",
+  "description": "%extension.description%",
+  "version": "0.2.1",
+  "publisher": "api-j-internal",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "spring",
+    "api",
+    "local",
+    "offline"
+  ],
+  "icon": "pluginIcon.png",
+  "galleryBanner": {
+    "color": "#111827",
+    "theme": "dark"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "apiJ.apiView",
+          "name": "API-J",
+          "when": "workspaceFolderCount > 0"
+        }
+      ]
+    },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "api-j",
+        "label": "api-J"
+      }
+    ],
+    "commands": [
+      {
+        "command": "api-j.generateDocs",
+        "title": "%command.generateDocs%",
+        "category": "api-J"
+      },
+      {
+        "command": "api-j.refreshApiList",
+        "title": "%command.refreshApiList%",
+        "icon": "$(refresh)",
+        "category": "api-J"
+      },
+      {
+        "command": "api-j.gotoDefinition",
+        "title": "%command.gotoDefinition%",
+        "icon": "$(go-to-file)",
+        "category": "api-J"
+      },
+      {
+        "command": "api-j.searchApi",
+        "title": "%command.searchApi%",
+        "icon": "$(search)",
+        "category": "api-J"
+      },
+      {
+        "command": "api-j.authorizeWorkspace",
+        "title": "%command.authorizeWorkspace%",
+        "category": "api-J"
+      },
+      {
+        "command": "api-j.configureMcp",
+        "title": "%command.configureMcp%",
+        "category": "api-J"
+      },
+      {
+        "command": "api-j.syncWorkspace",
+        "title": "%command.syncWorkspace%",
+        "category": "api-J"
+      }
+    ],
+    "configuration": {
+      "title": "api-J",
+      "properties": {
+        "apiJ.locale": {
+          "type": "string",
+          "enum": ["zh-CN", "en-US", "ja-JP"],
+          "enumDescriptions": ["%locale.zhCN%", "%locale.enUS%", "%locale.jaJP%"],
+          "default": "zh-CN",
+          "description": "%configuration.locale%",
+          "scope": "resource"
+        }
+      }
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "api-j.searchApi",
+          "when": "view == apiJ.apiView",
+          "group": "navigation@0"
+        },
+        {
+          "command": "api-j.refreshApiList",
+          "when": "view == apiJ.apiView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "api-j.syncWorkspace",
+          "when": "view == apiJ.apiView",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "api-j.gotoDefinition",
+          "when": "view == apiJ.apiView && viewItem == apiEndpoint",
+          "group": "inline@1"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile && npm run build:extension",
+    "compile": "tsc -p ./",
+    "test": "npm run compile && node --test test/spring-analyzer.test.js test/api-workspace-sync.test.js test/mcp-server.test.js test/host-adapters.test.js test/run-bridge.test.js test/i18n.test.js",
+    "watch": "tsc -watch -p ./",
+    "build:cli": "node scripts/build-cli-exe.js",
+    "build:mcp": "npm run build:cli",
+    "build:extension": "node scripts/build-extension.js",
+    "verify:mcp": "node scripts/verify-mcp-exe.js",
+    "verify:cli": "node scripts/verify-cli-exe.js",
+    "build:resources": "npm run build:cli",
+    "package": "npm run build:resources && vsce package --allow-missing-repository --out api-j-win32-x64.vsix",
+    "package:vsix": "npm run test && npm run package",
+    "package:oneclick": "powershell -NoProfile -ExecutionPolicy Bypass -File ./build.ps1"
+  },
+  "dependencies": {
+    "antlr4ts": "^0.5.0-alpha.4",
+    "yaml": "2.8.3"
+  },
+  "devDependencies": {
+    "@types/node": "^16.0.0",
+    "@types/vscode": "^1.100.0",
+    "@vscode/vsce": "^3.9.2",
+    "esbuild": "^0.25.8",
+    "postject": "^1.0.0-alpha.6",
+    "typescript": "^4.9.0"
+  }
+}

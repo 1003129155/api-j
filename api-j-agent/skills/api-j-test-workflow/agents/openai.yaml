@@ -1,0 +1,4 @@
+interface:
+  display_name: "api-J API Test Workflow"
+  short_description: "Review-first local API test generation workflow"
+  default_prompt: "Use $api-j-test-workflow to analyze this Spring project, generate runnable API tests, and report the results."

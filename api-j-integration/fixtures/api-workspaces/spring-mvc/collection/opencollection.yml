@@ -1,0 +1,9 @@
+opencollection: 1.0.0
+
+info:
+  name: api-J
+bundled: false
+
+extensions:
+  api-j:
+    schemaVersion: 1
