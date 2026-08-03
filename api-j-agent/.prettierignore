@@ -1,0 +1,8 @@
+out/
+dist/
+node_modules/
+src/parser/JavaLexer.ts
+src/parser/JavaParser.ts
+src/parser/JavaParserListener.ts
+src/parser/JavaParserVisitor.ts
+package-lock.json

@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
 import * as path from "path";
+import { atomicWrite } from "../util/atomicWrite";
 import { CreateTestDraftInput, DraftAssertion, DraftKeyValue, DraftRequest, TestDraft } from "./types";
 import { canonicalTestRecordDirectory, legacyTestRecordDirectories } from "../workspace/ProjectLayout";
 import { readCollectionLocale } from "../workspace/ProjectLayout";
@@ -221,12 +222,7 @@ function validateSchemaSubset(schema: Record<string, unknown>, name: string): vo
   }
 }
 
-async function atomicWrite(file: string, content: string): Promise<void> {
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const temporary = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.tmp`);
-  await fs.writeFile(temporary, content, { encoding: "utf8", flag: "wx" });
-  await fs.rename(temporary, file);
-}
+
 
 function validJsonPath(value: string): boolean { return /^(?:[A-Za-z_$][\w$]*)(?:\.(?:[A-Za-z_$][\w$]*)|\[\d+\])*$/.test(value); }
 function statusCode(value: unknown, name: string): number { if (!Number.isInteger(value) || Number(value) < 100 || Number(value) > 599) fail(`${name} must be an HTTP status code`); return Number(value); }

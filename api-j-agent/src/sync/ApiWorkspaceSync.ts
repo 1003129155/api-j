@@ -2,6 +2,7 @@ import { createHash } from "crypto";
 import { promises as fs } from "fs";
 import * as path from "path";
 import { isDeepStrictEqual } from "util";
+import { atomicWrite } from "../util/atomicWrite";
 import { DEFAULT_LOCALE } from "../i18n/Locale";
 import { readProjectConfig } from "../workspace/ProjectLayout";
 import {
@@ -377,13 +378,6 @@ async function readOptional(file: string): Promise<string | undefined> {
     if (error?.code === "ENOENT") return undefined;
     throw error;
   }
-}
-
-async function atomicWrite(file: string, content: string, suffix: string): Promise<void> {
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const temporary = path.join(path.dirname(file), `.${path.basename(file)}.${suffix}.tmp`);
-  await fs.writeFile(temporary, content, "utf8");
-  await fs.rename(temporary, file);
 }
 
 async function hashDirectory(directory: string): Promise<string> {

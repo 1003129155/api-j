@@ -1,5 +1,6 @@
 import * as YAML from "yaml";
 import { OpenApiDocumentInput, OpenApiOperation, OpenCollectionRequestModel } from "./types";
+import { exampleForSchema } from "../util/exampleForSchema";
 
 const HTTP_METHODS = new Set(["delete", "get", "head", "options", "patch", "post", "put", "trace"]);
 
@@ -135,24 +136,6 @@ function createBody(openApi: OpenApiDocumentInput, requestBody: any): Record<str
     return { mode: "json", json: `${JSON.stringify(exampleForSchema(schema, openApi, new Set()), null, 2)}\n` };
   }
   return { mode: "text", text: "" };
-}
-
-function exampleForSchema(schema: any, openApi: OpenApiDocumentInput, seen: Set<string>): unknown {
-  if (!schema) return {};
-  if (schema.example !== undefined) return schema.example;
-  if (schema.$ref) {
-    const name = String(schema.$ref).split("/").pop()!;
-    if (seen.has(name)) return {};
-    return exampleForSchema(openApi.components?.schemas?.[name], openApi, new Set([...seen, name]));
-  }
-  if (schema.type === "array") return [exampleForSchema(schema.items, openApi, seen)];
-  if (schema.type === "object" || schema.properties) {
-    return Object.fromEntries(Object.entries(schema.properties ?? {}).map(([name, property]) => [name, exampleForSchema(property, openApi, seen)]));
-  }
-  if (Array.isArray(schema.enum) && schema.enum.length) return schema.enum[0];
-  if (schema.type === "integer" || schema.type === "number") return 0;
-  if (schema.type === "boolean") return false;
-  return "";
 }
 
 function safeFileName(value: string): string {

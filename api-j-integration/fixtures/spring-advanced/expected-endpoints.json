@@ -1,0 +1,20 @@
+{
+  "fixtureVersion": 1,
+  "operations": [
+    { "method": "GET", "path": "/api/advanced/users" },
+    { "method": "GET", "path": "/api/advanced/v2/users" },
+    { "method": "PUT", "path": "/api/advanced/toggle" },
+    { "method": "PATCH", "path": "/api/advanced/toggle" },
+    { "method": "POST", "path": "/api/advanced/reports" },
+    { "method": "DELETE", "path": "/api/advanced/reports/{id}" },
+    { "method": "POST", "path": "/api/advanced/files" },
+    { "method": "POST", "path": "/api/advanced/files/avatar" },
+    { "method": "POST", "path": "/api/advanced/files/optional-body" },
+    { "method": "GET", "path": "/api/advanced/orders/{id}" },
+    { "method": "POST", "path": "/api/advanced/orders" },
+    { "method": "GET", "path": "/api/advanced/audit/ping" },
+    { "method": "GET", "path": "/api/advanced/audit/entries" },
+    { "method": "GET", "path": "/api/advanced/nested/after-inner-class" },
+    { "method": "GET", "path": "/api/advanced/other/shared" }
+  ]
+}

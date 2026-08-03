@@ -1,0 +1,27 @@
+{
+  "fixtureVersion": 1,
+  "operations": [
+    { "method": "GET", "path": "/api/drafts/users" },
+    { "method": "GET", "path": "/api/drafts/users/{id}" },
+    { "method": "POST", "path": "/api/drafts/users" },
+    { "method": "PUT", "path": "/api/drafts/users/{id}" },
+    { "method": "PATCH", "path": "/api/drafts/users/{id}/name" },
+    { "method": "DELETE", "path": "/api/drafts/users/{id}" },
+    { "method": "GET", "path": "/api/drafts/reports" },
+    { "method": "GET", "path": "/api/drafts/reports/{id}" },
+    { "method": "POST", "path": "/api/drafts/reports" },
+    { "method": "GET", "path": "/api/drafts/products" },
+    { "method": "GET", "path": "/api/drafts/products/{sku}" },
+    { "method": "POST", "path": "/api/drafts/products" },
+    { "method": "GET", "path": "/api/drafts/products/stats" },
+    { "method": "GET", "path": "/api/drafts/search" },
+    { "method": "GET", "path": "/api/drafts/search/by-name" },
+    { "method": "GET", "path": "/api/drafts/search/by-price" },
+    { "method": "GET", "path": "/api/drafts/search/range" },
+    { "method": "GET", "path": "/api/drafts/health" },
+    { "method": "GET", "path": "/api/drafts/health/status" },
+    { "method": "GET", "path": "/api/drafts/ping" },
+    { "method": "GET", "path": "/api/drafts/orders" },
+    { "method": "POST", "path": "/api/drafts/orders" }
+  ]
+}

@@ -1,5 +1,6 @@
 import { promises as fs } from "fs";
 import * as path from "path";
+import { atomicWriteJson } from "../util/atomicWrite";
 
 export interface AuthorizedRootEntry {
   path: string;
@@ -118,9 +119,4 @@ function isAuthorizedRootsDocument(value: unknown): value is AuthorizedRootsDocu
       && (entry.source === "vscode" || entry.source === "kiro"));
 }
 
-async function atomicWriteJson(file: string, value: unknown): Promise<void> {
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const temporary = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.tmp`);
-  await fs.writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  await fs.rename(temporary, file);
-}
+

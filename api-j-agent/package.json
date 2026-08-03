@@ -86,8 +86,16 @@
       "properties": {
         "apiJ.locale": {
           "type": "string",
-          "enum": ["zh-CN", "en-US", "ja-JP"],
-          "enumDescriptions": ["%locale.zhCN%", "%locale.enUS%", "%locale.jaJP%"],
+          "enum": [
+            "zh-CN",
+            "en-US",
+            "ja-JP"
+          ],
+          "enumDescriptions": [
+            "%locale.zhCN%",
+            "%locale.enUS%",
+            "%locale.jaJP%"
+          ],
           "default": "zh-CN",
           "description": "%configuration.locale%",
           "scope": "resource"
@@ -124,7 +132,12 @@
   "scripts": {
     "vscode:prepublish": "npm run compile && npm run build:extension",
     "compile": "tsc -p ./",
-    "test": "npm run compile && node --test test/spring-analyzer.test.js test/api-workspace-sync.test.js test/mcp-server.test.js test/host-adapters.test.js test/run-bridge.test.js test/i18n.test.js",
+    "lint": "eslint src/",
+    "lint:fix": "eslint src/ --fix",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\"",
+    "test": "npm run compile && node --test test/spring-analyzer.test.js test/spring-analyzer-advanced.test.js test/spring-analyzer-generics.test.js test/api-workspace-sync.test.js test/mcp-server.test.js test/host-adapters.test.js test/run-bridge.test.js test/i18n.test.js",
+    "test:integration": "npm run compile && node api-j-integration/e2e/verify-wp80-real-spring.js",
     "watch": "tsc -watch -p ./",
     "build:cli": "node scripts/build-cli-exe.js",
     "build:mcp": "npm run build:cli",
@@ -145,7 +158,10 @@
     "@types/vscode": "^1.100.0",
     "@vscode/vsce": "^3.9.2",
     "esbuild": "^0.25.8",
+    "eslint": "^9.8.0",
     "postject": "^1.0.0-alpha.6",
-    "typescript": "^4.9.0"
+    "prettier": "^3.3.3",
+    "typescript": "^4.9.0",
+    "typescript-eslint": "^8.0.0"
   }
 }

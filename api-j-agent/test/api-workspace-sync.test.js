@@ -14,12 +14,12 @@ test('plans without writing, then creates a loadable OpenCollection workspace', 
   await withWorkspace(async ({ projectRoot, collectionPath, openApi }) => {
     const plan = await planApiWorkspaceSync({ projectRoot, collectionPath, openApi });
 
-    assert.equal(plan.created.length, 6);
+    assert.equal(plan.created.length, 13);
     assert.equal(plan.conflicts.length, 0);
     await assert.rejects(fs.access(path.join(collectionPath, 'opencollection.yml')));
 
     const result = await applyApiWorkspaceSync(plan);
-    assert.equal(result.writtenFiles.length, 10);
+    assert.equal(result.writtenFiles.length, 17);
     const root = parseYaml(await fs.readFile(path.join(collectionPath, 'opencollection.yml'), 'utf8'));
     const projectConfig = JSON.parse(await fs.readFile(path.join(projectRoot, '.api-testing/project.json'), 'utf8'));
     const environment = parseYaml(await fs.readFile(path.join(collectionPath, 'environments/local.yml'), 'utf8'));
@@ -28,7 +28,7 @@ test('plans without writing, then creates a loadable OpenCollection workspace', 
     assert.equal(environment.variables[0].name, 'baseUrl');
 
     const state = JSON.parse(await fs.readFile(path.join(projectRoot, '.api-testing/sync-state.json'), 'utf8'));
-    assert.equal(Object.keys(state.entries).length, 6);
+    assert.equal(Object.keys(state.entries).length, 13);
     for (const entry of Object.values(state.entries)) {
       const request = parseYaml(await fs.readFile(path.join(collectionPath, entry.relativeFile), 'utf8'));
       assert.equal(request.info.type, 'http');
@@ -44,7 +44,7 @@ test('repeating the same sync produces zero text changes', async () => {
     const before = await snapshotDirectory(projectRoot);
     const second = await planApiWorkspaceSync({ projectRoot, collectionPath, openApi });
 
-    assert.equal(second.unchanged.length, 6);
+    assert.equal(second.unchanged.length, 13);
     assert.equal(second.writes.length, 0);
     assert.deepEqual(await snapshotDirectory(projectRoot), before);
   });
@@ -170,7 +170,7 @@ test('adding a route does not renumber or rewrite existing requests', async () =
     const plan = await planApiWorkspaceSync({ projectRoot, collectionPath, openApi: changed });
     assert.equal(plan.created.length, 1);
     assert.equal(plan.updated.length, 0);
-    assert.equal(plan.unchanged.length, 6);
+    assert.equal(plan.unchanged.length, 13);
   });
 });
 

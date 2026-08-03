@@ -24,26 +24,42 @@ export class CommentListener implements ParseTreeListener {
       this.controllerListener.comments.set(methodKey, processedComments);
     }
 
-    // 获取紧邻的注释（从近到远）
+    /**
+     * 获取紧邻的注释（从近到远）。
+     *
+     * 向前扫描时需要跟踪括号深度：注解里的数组初始化器
+     * （如 `@GetMapping({"/a", "/b"})`）会带来 `}`，深度为 0 时才把
+     * `}` / `;` 当成上一个成员的结束。碰到深度为 0 的 `{` 说明已经越过了
+     * 类体的开始，此时停止，避免把类注释误当成第一个字段/方法的注释。
+     */
     getLeadingComments(tokenIndex: number): string[] {
       const comments: string[] = [];
       let index = tokenIndex - 1;
+      let depth = 0;
 
       while (index >= 0) {
         const token = this.tokens[index];
+        const text = token.text;
 
         // 如果是注释，收集它
         if (token.type === JavaLexer.COMMENT ||
             token.type === JavaLexer.LINE_COMMENT) {
-          comments.push(token.text);  // 添加到末尾（近的在前）
+          comments.push(text);  // 添加到末尾（近的在前）
+          index--;
+          continue;
         }
-        // 遇到 } 或 ; 表示到了上一个方法/语句的结束，停止
-        else if (token.text === '}' || token.text === ';') {
+
+        // 上一个成员的结束，或所在类体的开始
+        if (depth === 0 && (text === '}' || text === ';' || text === '{')) {
           break;
         }
-        // 其他 token（空白、换行、注解、修饰符等）继续向前查找
-        // 但如果已经收集了注释，且遇到非空白/换行/注解/修饰符的 token，也停止
-        else if (comments.length > 0 && !this.isSkippableToken(token)) {
+
+        if (text === '}' || text === ')' || text === ']') {
+          depth++;
+        } else if (text === '{' || text === '(' || text === '[') {
+          depth = Math.max(0, depth - 1);
+        } else if (depth === 0 && comments.length > 0 && !this.isSkippableToken(token)) {
+          // 已经收集到注释，又遇到与声明无关的 token，停止
           break;
         }
 
@@ -70,7 +86,7 @@ export class CommentListener implements ParseTreeListener {
     // 处理单个注释
     private processComment(comment: string): string[] {
       // 移除注释标记
-      let processed = comment
+      const processed = comment
         .replace(/\/\*\*|\*\/|\*/g, '')  // 移除 Javadoc 标记
         .replace(/\/\//g, '')             // 移除单行注释标记
         .split('\n')                      // 按行分割
@@ -153,6 +169,16 @@ export class CommentListener implements ParseTreeListener {
 
       const classKey = ctx.text;
       this.controllerListener.comments.set(classKey, processedComments);
+    }
+
+    // 处理接口方法声明（Feign 风格接口上的 Javadoc）
+    enterInterfaceCommonBodyDeclaration(ctx: any) {
+      const startTokenIndex = ctx.start.tokenIndex;
+      const comments = this.getLeadingComments(startTokenIndex);
+      const bestComment = this.selectBestComment(comments);
+      const processedComments = bestComment ? this.processComment(bestComment) : [];
+
+      this.controllerListener.comments.set(ctx.text, processedComments);
     }
 
     // 处理字段声明

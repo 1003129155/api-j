@@ -1,6 +1,8 @@
 import { createHash } from "crypto";
 import { promises as fs } from "fs";
 import * as path from "path";
+import { atomicWrite } from "../util/atomicWrite";
+import { detectExistingSpec } from "../util/specDetector";
 import { generateOpenApiDocument } from "../analyzer/OpenApiDocumentGenerator";
 import { SpringAnalyzer } from "../analyzer/SpringAnalyzer";
 import { DiagnosticSeverity } from "../analyzer/types";
@@ -404,6 +406,10 @@ export class ApiJMcpService {
     const projectRoot = await this.authorizedRoots.assertAuthorized(projectPath);
     const locale = parseLocale(input.locale, await readProjectLocale(projectRoot));
     const filters = optionalObject(input.filters, "filters");
+
+    // Check if project already has a CI-generated spec file
+    const existingSpec = await detectExistingSpec(projectRoot);
+
     const result = await new SpringAnalyzer().analyze(projectRoot, {
       locale,
       modules: optionalStringArray(filters.modules, "filters.modules"),
@@ -432,6 +438,7 @@ export class ApiJMcpService {
         })) }),
       },
       openApiResourcePath: resourcePath,
+      ...(existingSpec && { existingSpecFile: relativeSafe(projectRoot, existingSpec.filePath) }),
     };
   }
 
@@ -678,25 +685,6 @@ async function requireOpenCollection(collectionPath: string): Promise<void> {
   } catch {
     throw new Error("TEST_DRAFT_COLLECTION_INVALID: collectionPath must contain opencollection.yml");
   }
-}
-
-function redactDraftUrl(value: string): string {
-  try {
-    const url = new URL(value);
-    for (const key of url.searchParams.keys()) {
-      if (/token|secret|password|api[-_]?key/i.test(key)) url.searchParams.set(key, "[REDACTED]");
-    }
-    return url.toString();
-  } catch {
-    return value.replace(/([?&](?:token|secret|password|api[-_]?key)=)[^&]*/gi, "$1[REDACTED]");
-  }
-}
-
-async function atomicWrite(file: string, content: string): Promise<void> {
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const temporary = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.tmp`);
-  await fs.writeFile(temporary, content, "utf8");
-  await fs.rename(temporary, file);
 }
 
 function hashCanonical(value: unknown): string {

@@ -1,5 +1,6 @@
 import { OpenApiDocumentInput, OpenApiOperation } from "../sync/types";
 import { CreateTestDraftInput, DraftAssertion } from "./types";
+import { exampleForSchema } from "../util/exampleForSchema";
 
 export interface ContractDraftOptions {
   name?: string;
@@ -141,27 +142,10 @@ function responseBoundary(schema: Record<string, unknown> | undefined, parameter
 function requestBodyExample(openApi: OpenApiDocumentInput, requestBody: any): { mode: "json" | "text"; value: unknown } | undefined {
   if (!requestBody?.content) return undefined;
   if (requestBody.content["application/json"]) {
-    return { mode: "json", value: exampleForSchema(requestBody.content["application/json"].schema, openApi, new Set()) };
+    return { mode: "json", value: exampleForSchema(requestBody.content["application/json"].schema, openApi, new Set(), { numberDefault: 1, stringDefault: "test" }) };
   }
   const mediaType = Object.keys(requestBody.content).sort()[0];
   return mediaType ? { mode: "text", value: "" } : undefined;
-}
-
-function exampleForSchema(schema: any, openApi: OpenApiDocumentInput, seen: Set<string>): unknown {
-  if (!schema) return {};
-  if (schema.example !== undefined) return schema.example;
-  if (schema.default !== undefined) return schema.default;
-  if (schema.$ref) {
-    const name = String(schema.$ref).split("/").pop()!;
-    if (seen.has(name)) return {};
-    return exampleForSchema(openApi.components?.schemas?.[name], openApi, new Set([...seen, name]));
-  }
-  if (schema.type === "array") return [exampleForSchema(schema.items, openApi, seen)];
-  if (schema.type === "object" || schema.properties) return Object.fromEntries(Object.entries(schema.properties ?? {}).map(([name, child]) => [name, exampleForSchema(child, openApi, seen)]));
-  if (Array.isArray(schema.enum) && schema.enum.length) return schema.enum[0];
-  if (schema.type === "integer" || schema.type === "number") return schema.minimum ?? 1;
-  if (schema.type === "boolean") return false;
-  return "test";
 }
 
 function sampleText(schema: any): string {

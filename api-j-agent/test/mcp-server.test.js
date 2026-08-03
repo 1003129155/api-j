@@ -15,7 +15,7 @@ test('T01-T03 analyze, preview, and apply an authorized workspace through the MC
     const service = new ApiJMcpService({ authorizationFile, dataDirectory });
     const analysis = await service.callTool('analyze_spring_project', { projectPath: projectRoot, locale: 'ja-JP' });
     assert.equal(analysis.locale, 'ja-JP');
-    assert.equal(analysis.stats.operationCount, 6);
+    assert.equal(analysis.stats.operationCount, 13);
     assert.equal(analysis.diagnostics.counts.error, 0);
     assert.equal(path.isAbsolute(analysis.openApiResourcePath), true);
     assert.equal((await fs.stat(analysis.openApiResourcePath)).isFile(), true);
@@ -25,12 +25,12 @@ test('T01-T03 analyze, preview, and apply an authorized workspace through the MC
       analysisId: analysis.analysisId,
       collectionPath,
     });
-    assert.deepEqual(plan.counts, { created: 6, updated: 0, orphaned: 0, conflicts: 0, unchanged: 0 });
+    assert.deepEqual(plan.counts, { created: 13, updated: 0, orphaned: 0, conflicts: 0, unchanged: 0 });
     await assert.rejects(fs.access(path.join(collectionPath, 'opencollection.yml')));
 
     const applied = await service.callTool('apply_api_workspace_sync', { planId: plan.planId, includeFiles: true });
-    assert.equal(applied.writtenFileCount, 10);
-    assert.equal(applied.writtenFiles.length, 10);
+    assert.equal(applied.writtenFileCount, 17);
+    assert.equal(applied.writtenFiles.length, 17);
     assert.deepEqual(applied.remainingConflicts, []);
     assert.equal((await fs.stat(path.join(collectionPath, 'opencollection.yml'))).isFile(), true);
 

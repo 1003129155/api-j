@@ -1,6 +1,6 @@
 import * as path from "path";
 import { ANTLRErrorListener, CharStreams, CommonTokenStream, RecognitionException, Recognizer } from "antlr4ts";
-import { ParseTreeWalker } from "antlr4ts/tree";
+import { ParseTreeListener, ParseTreeWalker } from "antlr4ts/tree";
 import { CommentListener } from "../parser/CommentListener";
 import { JavaLexer } from "../parser/JavaLexer";
 import { JavaParser } from "../parser/JavaParser";
@@ -64,8 +64,8 @@ export class SpringAnalyzer {
         const tree = parser.compilationUnit();
         const commentListener = new CommentListener(tokens.getTokens(), listener);
 
-        ParseTreeWalker.DEFAULT.walk(commentListener as any, tree);
-        ParseTreeWalker.DEFAULT.walk(listener as any, tree);
+        ParseTreeWalker.DEFAULT.walk(commentListener as ParseTreeListener, tree);
+        ParseTreeWalker.DEFAULT.walk(listener as ParseTreeListener, tree);
       } catch (error) {
         diagnostics.push({
           code: "SPRING_FILE_PARSE_FAILED",
@@ -76,7 +76,13 @@ export class SpringAnalyzer {
       }
     }
 
-    listener.resolveInheritance();
+    // Endpoints are emitted here rather than during the walk: a controller can
+    // inherit its mapping from an interface or base class declared in a file
+    // that is parsed later.
+    listener.finalizeAnalysis();
+
+    // Propagate any listener-level diagnostics (previously swallowed by console.error)
+    diagnostics.push(...listener.diagnostics);
 
     const operations: ApiOperationModel[] = listener.endpoints
       .map((endpoint) => ({
@@ -87,9 +93,9 @@ export class SpringAnalyzer {
         httpMethod: endpoint.method.toUpperCase(),
         path: endpoint.path,
         summary: endpoint.description,
-        parameters: endpoint.parameters.map((parameter: any) => ({
+        parameters: endpoint.parameters.map((parameter) => ({
           name: parameter.name,
-          in: parameter.in,
+          in: parameter.in || "query" as const,
           required: Boolean(parameter.required),
           description: parameter.description || undefined,
           schema: parameter.schema,
