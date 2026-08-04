@@ -131,6 +131,8 @@ interface DeclaredMethod {
   annotations: string[];
   parameters: CapturedParameter[];
   returnType: string;
+  /** Token text of the method body, retained for ResponseEntity status inference. */
+  bodyText: string;
   line: number;
   character: number;
   /** The HTTP mapping annotation text declared on this method, if any. */
@@ -1014,6 +1016,9 @@ export class SpringControllerListener implements ParseTreeListener {
     if (parsed.outer === "Flux" && parsed.args.length === 1) {
       return { type: "array", items: this.parseResponseSchema(parsed.args[0], scope) };
     }
+    if (isSpringDataType(parsed.outer, "Page") && parsed.args.length === 1) {
+      return this.springPageSchema(parsed.args[0], scope);
+    }
     if (parsed.isArray && parsed.outer === "byte") return { type: "string", format: "byte" };
     if (parsed.isArray) {
       return { type: "array", items: this.parseResponseSchema(parsed.outer, scope) };
@@ -1033,6 +1038,39 @@ export class SpringControllerListener implements ParseTreeListener {
     const declared = this.resolveDeclaredType(parsed.outer, scope);
     if (declared?.kind === "enum") return { type: "string", enum: declared.enumValues ?? [] };
     return this.referenceSchema(parsed.outer, scope);
+  }
+
+  private springPageSchema(contentType: string, scope: SourceScope): SchemaObject {
+    const schemaName = specializedSchemaName("Page", [contentType]);
+    if (!this.openapi.hasSchema(schemaName)) {
+      this.openapi.addSchema(schemaName, {
+        type: "object",
+        description: `Spring Data Page<${contentType}>`,
+        properties: {
+          content: {
+            type: "array",
+            items: this.parseResponseSchema(contentType, scope) ?? {},
+          },
+          totalElements: basicSchema("long"),
+          totalPages: basicSchema("int"),
+          size: basicSchema("int"),
+          number: basicSchema("int"),
+          numberOfElements: basicSchema("int"),
+          sort: {
+            type: "object",
+            properties: {
+              empty: basicSchema("boolean"),
+              sorted: basicSchema("boolean"),
+              unsorted: basicSchema("boolean"),
+            },
+          },
+          first: basicSchema("boolean"),
+          last: basicSchema("boolean"),
+          empty: basicSchema("boolean"),
+        },
+      });
+    }
+    return { $ref: `#/components/schemas/${schemaName}` };
   }
 
   /**
@@ -1182,10 +1220,20 @@ export class SpringControllerListener implements ParseTreeListener {
       annotations,
       parameters,
       returnType: ctx.typeTypeOrVoid().text,
+      bodyText: ctx.methodBody().text,
       comment: this.getComment(ctx),
       line: ctx.start.line,
       character: ctx.start.charPositionInLine,
     });
+  }
+
+  /** Method-body tokens are complete only after the walker exits the declaration. */
+  exitMethodDeclaration(ctx: MethodDeclarationContext): void {
+    const methods = this.currentFrame()?.declared?.methods;
+    const captured = methods?.[methods.length - 1];
+    if (captured && captured.name === (ctx.identifier()?.text || "unknown")) {
+      captured.bodyText = ctx.methodBody().text;
+    }
   }
 
   enterInterfaceCommonBodyDeclaration(ctx: InterfaceCommonBodyDeclarationContext): void {
@@ -1208,6 +1256,7 @@ export class SpringControllerListener implements ParseTreeListener {
       annotations: [...new Set(annotations)],
       parameters,
       returnType: ctx.typeTypeOrVoid().text,
+      bodyText: "",
       comment: this.getComment(ctx),
       line: ctx.start.line,
       character: ctx.start.charPositionInLine,
@@ -1221,6 +1270,7 @@ export class SpringControllerListener implements ParseTreeListener {
       annotations: string[];
       parameters: CapturedParameter[];
       returnType: string;
+      bodyText: string;
       comment: string;
       line: number;
       character: number;
@@ -1244,6 +1294,7 @@ export class SpringControllerListener implements ParseTreeListener {
       annotations: input.annotations,
       parameters: input.parameters,
       returnType: input.returnType,
+      bodyText: input.bodyText,
       line: input.line,
       character: input.character,
       mappingText: mapping,
@@ -1395,6 +1446,38 @@ export class SpringControllerListener implements ParseTreeListener {
       const code = resolveHttpStatusCode(inherited.responseStatus);
       if (code) return { code, reason: inherited.responseStatusReason };
     }
+    return this.inferResponseEntityStatus(method);
+  }
+
+  /**
+   * Spring's fluent ResponseEntity builders carry the effective HTTP status in
+   * the return expression rather than in the method signature. Capture the
+   * common static factories and status(HttpStatus.*) without attempting to
+   * evaluate arbitrary Java code.
+   */
+  private inferResponseEntityStatus(method: DeclaredMethod): { code: number } | undefined {
+    if (parseGenericType(method.returnType).outer !== "ResponseEntity") return undefined;
+
+    // ANTLR's getText() drops hidden-channel tokens, so whitespace between
+    // `return` and `ResponseEntity` never survives (`returnResponseEntity...`).
+    // A `\b` boundary would fail there, so match the qualified call directly.
+    const explicitStatus = /ResponseEntity\.status\(([^)]+)\)/.exec(method.bodyText)?.[1];
+    if (explicitStatus) {
+      const code = resolveHttpStatusCode(explicitStatus);
+      if (code) return { code };
+    }
+
+    const factoryStatuses: Readonly<Record<string, number>> = {
+      accepted: 202,
+      badRequest: 400,
+      created: 201,
+      noContent: 204,
+      notFound: 404,
+      ok: 200,
+    };
+    for (const [factory, code] of Object.entries(factoryStatuses)) {
+      if (new RegExp(`ResponseEntity\\.${factory}\\(`).test(method.bodyText)) return { code };
+    }
     return undefined;
   }
 
@@ -1476,7 +1559,8 @@ export class SpringControllerListener implements ParseTreeListener {
         inherited,
         effectiveProduces,
         effectiveConsumes,
-        status
+        status,
+        route.path
       );
       const identity = this.createSourceIdentity(
         controller,
@@ -1518,7 +1602,8 @@ export class SpringControllerListener implements ParseTreeListener {
     inherited: DeclaredMethod | undefined,
     produces: string[],
     consumes: string[],
-    status: { code: number; reason?: string } | undefined
+    status: { code: number; reason?: string } | undefined,
+    routePath: string
   ): OperationObject {
     const scope = method.scope;
     const statusCode = String(status?.code ?? 200);
@@ -1547,7 +1632,7 @@ export class SpringControllerListener implements ParseTreeListener {
       responseMediaType,
       scope
     );
-    this.applyParameters(operation, method, inherited, scope, consumes);
+    this.applyParameters(operation, method, inherited, scope, consumes, routePath);
     this.applyResponseSchema(operation, method, statusCode, responseMediaType, status?.code, scope);
 
     return operation;
@@ -1609,7 +1694,8 @@ export class SpringControllerListener implements ParseTreeListener {
     method: DeclaredMethod,
     inherited: DeclaredMethod | undefined,
     scope: SourceScope,
-    consumes: string[]
+    consumes: string[],
+    routePath: string
   ): void {
     const parts: Array<{ name: string; schema: SchemaObject; required: boolean }> = [];
 
@@ -1655,6 +1741,25 @@ export class SpringControllerListener implements ParseTreeListener {
       }
 
       if (modelAttribute) continue;
+
+      const parsedParameter = parseGenericType(unwrappedType);
+      if (isSpringDataType(parsedParameter.outer, "Pageable")) {
+        this.addPageableParameters(operation);
+        continue;
+      }
+      if (pathVariable && isMapType(parsedParameter.outer) && parsedParameter.args.length === 2) {
+        const valueSchema = this.parseParameterSchema(parsedParameter.args[1], scope, annotations);
+        for (const name of pathVariableNames(routePath)) {
+          operation.parameters.push({
+            name,
+            in: "path",
+            schema: valueSchema,
+            description: "",
+            required: true,
+          });
+        }
+        continue;
+      }
 
       let location: ParameterObject["in"] | undefined;
       let springAnnotation: JavaAnnotation | null = null;
@@ -1718,6 +1823,17 @@ export class SpringControllerListener implements ParseTreeListener {
       }
       operation.requestBody = { required: true, content: { [mediaType]: { schema } } };
     }
+  }
+
+  /** Add Spring Data's conventional pageable query bindings exactly once. */
+  private addPageableParameters(operation: OperationObject): void {
+    const add = (name: string, schema: SchemaObject) => {
+      if (operation.parameters.some((parameter) => parameter.in === "query" && parameter.name === name)) return;
+      operation.parameters.push({ name, in: "query", schema, description: "", required: false });
+    };
+    add("page", basicSchema("int"));
+    add("size", basicSchema("int"));
+    add("sort", { type: "array", items: basicSchema("String") });
   }
 
   private fileSchema(type: string): SchemaObject {
@@ -1896,6 +2012,20 @@ function eraseJavaType(type: string): string {
 
 function stripGenerics(type: string): string {
   return eraseJavaType(type).trim();
+}
+
+/** Match both imported and fully-qualified Spring Data type names. */
+function isSpringDataType(typeName: string, simpleName: string): boolean {
+  return typeName === simpleName || typeName.endsWith(`.${simpleName}`);
+}
+
+/** Extract path variable identifiers, including `{id:\\d+}` style constraints. */
+function pathVariableNames(path: string): string[] {
+  const names: string[] = [];
+  for (const match of path.matchAll(/\{([A-Za-z_$][\w$]*)(?::[^}]*)?\}/g)) {
+    if (!names.includes(match[1])) names.push(match[1]);
+  }
+  return names;
 }
 
 /** Type variable names declared by a class, interface or record. */

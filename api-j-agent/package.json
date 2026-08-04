@@ -136,7 +136,7 @@
     "lint:fix": "eslint src/ --fix",
     "format": "prettier --write \"src/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\"",
-    "test": "npm run compile && node --test test/spring-analyzer.test.js test/spring-analyzer-advanced.test.js test/spring-analyzer-generics.test.js test/api-workspace-sync.test.js test/mcp-server.test.js test/host-adapters.test.js test/run-bridge.test.js test/i18n.test.js",
+    "test": "npm run compile && node --test test/spring-analyzer.test.js test/spring-analyzer-advanced.test.js test/spring-analyzer-generics.test.js test/api-workspace-sync.test.js test/mcp-server.test.js test/host-adapters.test.js test/run-bridge.test.js test/i18n.test.js test/contract-draft-generation.test.js",
     "test:integration": "npm run compile && node api-j-integration/e2e/verify-wp80-real-spring.js",
     "watch": "tsc -watch -p ./",
     "build:cli": "node scripts/build-cli-exe.js",

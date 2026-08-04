@@ -1,3 +1,7 @@
 .test-hosts/
 target/
 *.log
+
+# 可再生的本地生成物（Swagger 查看器）
+fixtures/spring-drafts/expected-openapi.json
+fixtures/spring-drafts/swagger-ui.html

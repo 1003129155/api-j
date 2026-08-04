@@ -1,0 +1,6 @@
+# IDE / 本机用户配置
+.kiro/
+
+# 系统文件
+.DS_Store
+Thumbs.db
